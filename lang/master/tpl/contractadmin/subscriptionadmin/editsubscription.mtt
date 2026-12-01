@@ -10,7 +10,7 @@
 			::end::
 		</h3>
 
-		::if(subscription!=null && subscription.catalog.isContractPdfEnabled())::
+		::if(subscription!=null && subscription._catalog.isContractPdfEnabled())::
 		<div style="margin-bottom: 12px;">
 			$$neoModule(subscription-contract-::subscription.id::, subscriptionContractButton, { subscriptionId: ::subscription.id:: })
 		</div>
