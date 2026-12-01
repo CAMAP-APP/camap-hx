@@ -37,6 +37,7 @@ class Catalog extends Controller {
 			distribMinOrdersTotal: catalog.distribMinOrdersTotal,
 			hasStockManagement: catalog.hasStockManagement(),
 			catalogMinOrdersTotal: catalog.catalogMinOrdersTotal,
+			contractPdfEnabled: catalog.isContractPdfEnabled(),
 		}
 
 		json(out);

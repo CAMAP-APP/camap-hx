@@ -270,9 +270,11 @@ document.addEventListener("DOMContentLoaded", function(event) {
 							<i class="icon icon-edit"></i> Modifier ma souscription
 						</a>
 						::end::
+						::if(subscription.catalog.isContractPdfEnabled())::
 						<div style="display: inline-block; margin: 4px 6px; vertical-align: middle;">
 							$$neoModule(subscription-contract-::subscription.id::, subscriptionContractButton, { subscriptionId: ::subscription.id:: })
 						</div>
+						::end::
 					</div>
 				</div>
 
