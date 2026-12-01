@@ -263,15 +263,18 @@ document.addEventListener("DOMContentLoaded", function(event) {
 					</div>
 				</div>	
 				
-				::if(subscription.userId==currentUser.id)::
 				<div class="col-md-12">
 					<div class="text-center">
-						<a href="/subscriptions/contract/::subscription.catalogId::" class="btn btn-default">
+						::if(subscription.userId==currentUser.id)::
+						<a href="/subscriptions/contract/::subscription.catalogId::" class="btn btn-default" style="margin: 4px 6px; vertical-align: middle;">
 							<i class="icon icon-edit"></i> Modifier ma souscription
 						</a>
+						::end::
+						<div style="display: inline-block; margin: 4px 6px; vertical-align: middle;">
+							$$neoModule(subscription-contract-::subscription.id::, subscriptionContractButton, { subscriptionId: ::subscription.id:: })
+						</div>
 					</div>
-				</div>	
-				::end::
+				</div>
 
 			</div>
 			
