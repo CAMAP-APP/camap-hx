@@ -61,7 +61,10 @@ class Catalog extends Object
 		flags = cast 0;
 		distributorNum = 0;	
 		// orderEndHoursBeforeDistrib = 24;	 //v1.0.5
-		flags.set(UsersCanOrder);		
+		flags.set(UsersCanOrder);
+		// PDF contract enabled by default on new catalogs only:
+		// catalogs loaded from the DB are created by Manager without calling this constructor
+		flags.set(ContractPdfEnabled);
 	}	
 	
 	/**
