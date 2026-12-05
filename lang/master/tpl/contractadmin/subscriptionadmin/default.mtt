@@ -136,6 +136,11 @@
                                                     <i class="icon icon-euro"></i> ::_("Payments")::
                                                 </a>
                                             </li>
+
+                                            ::if(catalog.isContractPdfEnabled())::
+                                            <!-- link rendered by the subscriptionContractButton neo-module (camap-ts), mounted below -->
+                                            <li id="subscription-contract-::subscription.id::" data-subscription-contract="::subscription.id::"></li>
+                                            ::end::
                                             
                                             <li>
                                                 <a href="/contractAdmin/subscriptions/delete/::subscription.id::?token=::token::" $$confirm(Voulez vous vraiment supprimer cette souscription et toutes les commandes rattachées ?)>
@@ -157,6 +162,23 @@
         </div>
 
         <div id="ordersdialog-container"></div>
+
+        ::if(catalog.isContractPdfEnabled())::
+        <!--
+            "Contrat PDF" entries of the "Gérer" menus: the neo-module is mounted directly in each <li>
+            (the $$neoModule macro wraps it in a <div>, which breaks the Bootstrap ".dropdown-menu > li > a" style)
+        -->
+        <script>
+document.addEventListener("DOMContentLoaded", function(event) {
+	document.querySelectorAll("[data-subscription-contract]").forEach(function(item) {
+		neo.createNeoModule(item.id, "subscriptionContractButton", {
+			subscriptionId: parseInt(item.getAttribute("data-subscription-contract"), 10),
+			variant: "link"
+		});
+	});
+});
+        </script>
+        ::end::
 
     </div>
 ::end::

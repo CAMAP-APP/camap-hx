@@ -10,12 +10,6 @@
 			::end::
 		</h3>
 
-		::if(subscription!=null && subscription._catalog.isContractPdfEnabled())::
-		<div style="margin-bottom: 12px;">
-			$$neoModule(subscription-contract-::subscription.id::, subscriptionContractButton, { subscriptionId: ::subscription.id:: })
-		</div>
-		::end::
-
 		<form id="subscription" class="form-horizontal" name="subscription" method="POST" action="">
 
 			<input type="hidden" name="token" value="::token::"/>
