@@ -1,0 +1,7 @@
+::use 'contractadmin/design.mtt'::
+
+	$$neoModule(catalog-products-csv-neo-container, catalogProductsCsv, {
+		catalogId: ::c.id::
+	})
+
+::end::
