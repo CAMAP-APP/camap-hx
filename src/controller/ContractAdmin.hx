@@ -289,6 +289,18 @@ class ContractAdmin extends Controller {
 	}
 
 	/**
+	 * Import / export products as CSV (camap-ts neo module)
+	 */
+	@tpl("contractadmin/productsCsv.mtt")
+	function doProductsCsv(contract:db.Catalog) {
+		view.nav.push("products");
+		sendNav(contract);
+		if (!app.user.canManageContract(contract))
+			throw Error("/", t._("Access forbidden"));
+		view.c = contract;
+	}
+
+	/**
 	 * View stocks
 	 */
 	@tpl("contractadmin/stocks.mtt")
