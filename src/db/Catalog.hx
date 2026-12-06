@@ -12,6 +12,7 @@ enum CatalogFlags {
 	DisplayPricesOnGroupPage; //affiche les prix des produits sur la page publique du groupe
 	NotifyVendorOnOrderEnd; //envoyer un mail au producteur à la cloture des commandes
 	NotifyContactOnOrderEnd;//envoyer un mail au coorinateur à la cloture des commandes
+	ContractPdfEnabled;		//génération du contrat PDF des souscriptions (camap-ts)
 }
 
 @:index(startDate,endDate)
@@ -60,7 +61,10 @@ class Catalog extends Object
 		flags = cast 0;
 		distributorNum = 0;	
 		// orderEndHoursBeforeDistrib = 24;	 //v1.0.5
-		flags.set(UsersCanOrder);		
+		flags.set(UsersCanOrder);
+		// PDF contract enabled by default on new catalogs only:
+		// catalogs loaded from the DB are created by Manager without calling this constructor
+		flags.set(ContractPdfEnabled);
 	}	
 	
 	/**
@@ -164,6 +168,13 @@ class Catalog extends Object
 	}
 	public function shouldNotifyContactOnOrderEnd() : Bool{
 		return flags.has(NotifyContactOnOrderEnd);
+	}
+
+	/**
+	 * The subscribers can download a printable PDF contract of their subscription
+	 */
+	public function isContractPdfEnabled() : Bool{
+		return flags.has(ContractPdfEnabled);
 	}
 
 	/**

@@ -18,7 +18,7 @@ class App extends sugoi.BaseApp {
 	 * Version management
 	 * @doc https://github.com/fponticelli/thx.semver
 	 */
-	public static var VERSION = ([3, 0, 16] : Version) /*.withPre(GitMacros.getGitShortSHA(), GitMacros.getGitCommitDate())*/;
+	public static var VERSION = ([3, 0, 17] : Version) /*.withPre(GitMacros.getGitShortSHA(), GitMacros.getGitCommitDate())*/;
 
 	public function new() {
 		super();
@@ -277,6 +277,7 @@ class App extends sugoi.BaseApp {
 		out.set("DisplayPricesOnGroupPage", "Afficher les prix des produits sur la page publique du groupe");
 		out.set("NotifyVendorOnOrderEnd", "Envoi au producteur d’une notification par mail à la fermeture de la commande.");
 		out.set("NotifyContactOnOrderEnd", "Envoi au coordinateur d’une notification par mail à la fermeture de la commande.");
+		out.set("ContractPdfEnabled", "Activer la génération de contrat PDF");
 		out.set("contact", "Responsable");
 		out.set("PercentageOnOrders", "Ajouter des frais au pourcentage de la commande");
 		out.set("percentageValue", "Pourcentage des frais");
