@@ -183,143 +183,17 @@ class Product extends Controller {
 		throw Error("/contractAdmin", t._("Token error"));
 	}
 
-	@tpl('product/import.mtt')
-	function doImport(c:db.Catalog, ?args:{confirm:Bool}) {
-		if (!app.user.canManageContract(c))
-			throw t._("Forbidden access");
-
-		var csv = new sugoi.tools.Csv();
-		csv.step = 1;
-		var request = sugoi.tools.Utils.getMultipart(1024 * 1024 * 4);
-		csv.setHeaders([
-			"productName",
-			"price",
-			"ref",
-			"desc",
-			"vat",
-			"qt",
-			"unit",
-			"organic",
-			"bulk",
-			"variablePrice"
-		]);
-		view.contract = c;
-
-		// get the uploaded file content
-		if (request.get("file") != null) {
-			var csvData = request.get("file");
-			csvData = Formatting.utf8(csvData);
-			var datas = csv.importDatasAsMap(csvData);
-
-			app.session.data.csvImportedData = datas;
-
-			csv.step = 2;
-			view.csv = csv;
-		}
-
-		if (args != null && args.confirm) {
-			var i:Iterable<Map<String, String>> = cast app.session.data.csvImportedData;
-			var fv = new sugoi.form.filters.FloatFilter();
-
-			for (p in i) {
-				if (p["productName"] != null) {
-					var product = new db.Product();
-					product.name = p["productName"];
-					product.price = fv.filterString(p["price"]);
-					product.ref = p["ref"];
-					product.desc = p["desc"];
-					product.vat = fv.filterString(p["vat"]);
-					product.qt = fv.filterString(p["qt"]);
-					if (p["unit"] != null) {
-						product.unitType = switch (p["unit"].toLowerCase()) {
-							case "kg": Kilogram;
-							case "kilogram": Kilogram;
-							case "g": Gram;
-							case "gram": Gram;
-							case "l": Litre;
-							case "litre": Litre;
-							case "cl": Centilitre;
-							case "centilitre": Centilitre;
-							case "ml": Millilitre;
-							case "millilitre": Millilitre;
-							default: Piece;
-						}
-					}
-					product.stock = null;
-					product.stockTracking = Disabled;
-					product.stockTrackingPerDistrib = null;
-					if (p["organic"] == "true" || p["organic"] == "1") {
-						product.organic = true;
-					} else {
-						product.organic = false;
-					}
-					if (p["bulk"] == "true" || p["bulk"] == "1") {
-						product.bulk = true;
-					} else {
-						product.bulk = false;
-					}
-					if (p["variablePrice"] == "true" || p["variablePrice"] == "1") {
-						product.variablePrice = true;
-					} else {
-						product.variablePrice = false;
-					}
-
-					product.catalog = c;
-					product.insert();
-				}
-			}
-
-			view.numImported = app.session.data.csvImportedData.length;
-			app.session.data.csvImportedData = null;
-
-			csv.step = 3;
-		}
-
-		if (csv.step == 1) {
-			// reset import when back to import page
-			app.session.data.csvImportedData = null;
-		}
-
-		view.step = csv.step;
+	/**
+	 * Former CSV import page : import and export are now handled by a camap-ts module
+	 */
+	function doImport(c:db.Catalog) {
+		throw Redirect("/contractAdmin/productsCsv/" + c.id);
 	}
 
+	/**
+	 * Former CSV export : import and export are now handled by a camap-ts module
+	 */
 	public function doExport(c:db.Catalog) {
-		var data = new Array<Dynamic>();
-		for (p in c.getProducts(false)) {
-			data.push({
-				// "id": p.id,
-				"name": p.name,
-				"price": p.price,
-				"ref": p.ref,
-				"desc": p.desc,
-				"vat": p.vat,
-				"quantity": p.qt,
-				// "catalogId": c.id,
-				"unit": p.unitType,
-				"organic": p.organic,
-				"bulk": p.bulk,
-				"variablePrice": p.variablePrice,
-				// "vendorId": c.vendor.id,
-				"active": p.active,
-				// "image": "https://"+App.config.HOST+p.getImage(),
-			});
-		}
-
-		//		sugoi.tools.Csv.printCsvDataFromObjects(data, [
-		//			"id", "name", "ref", "price", "vat", "catalogId", "vendorId", "unit", "quantity", "active", "image"], "Export-produits-" + c.name + "-CAMAP");
-		//		return;
-		sugoi.tools.Csv.printCsvDataFromObjects(data, [
-			"name",
-			"price",
-			"ref",
-			"desc",
-			"vat",
-			"quantity",
-			"unit",
-			"organic",
-			"bulk",
-			"variablePrice"
-		], "Export-produits-" + c.name + "-CAMAP");
-		return;
+		throw Redirect("/contractAdmin/productsCsv/" + c.id);
 	}
 }
