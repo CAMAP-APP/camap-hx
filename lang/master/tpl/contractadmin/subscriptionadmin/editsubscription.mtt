@@ -9,7 +9,7 @@
 				Modification de la souscription de ::subscription._user.getName()::
 			::end::
 		</h3>
-		
+
 		<form id="subscription" class="form-horizontal" name="subscription" method="POST" action="">
 
 			<input type="hidden" name="token" value="::token::"/>
