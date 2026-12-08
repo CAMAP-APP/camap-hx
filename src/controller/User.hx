@@ -191,9 +191,14 @@ class User extends Controller {
 				var user = db.User.manager.get(uid, true);
 				var pass = chpassform.getValueOf("pass1");
 				user.setPass(pass);
+				// le hash bcrypt de l'ancien mot de passe ne doit plus être accepté :
+				// camap-ts régénère pass2 à la prochaine connexion avec le nouveau mot de passe
+				user.pass2 = "";
 				user.update();
 
 				sugoi.db.Cache.destroy(key);
+				closeAllSessions(user);
+				user.clearLoginAttempts();
 
 				var m = new sugoi.mail.Mail();
 				m.setSender(App.current.getTheme().email.senderEmail, App.current.getTheme().name);
@@ -206,8 +211,7 @@ class User extends Controller {
 					emails.push(user.email2);
 				var params = {
 					user: user,
-					emails: emails.join(", "),
-					password: pass
+					emails: emails.join(", ")
 				}
 				m.setHtmlBody(app.processTemplate('mail/newPasswordConfirmed.mtt', params));
 				App.sendMail(m);
@@ -223,6 +227,18 @@ class User extends Controller {
 		view.step = step;
 		view.error = error;
 		view.title = definePassword == null ? "Changement de mot de passe" : t._("Create a password for your account");
+	}
+
+	/**
+		Ferme toutes les sessions ouvertes d'un utilisateur et révoque son refresh token
+	**/
+	function closeAllSessions(user:db.User):Void {
+		sys.db.Manager.cnx.request("DELETE FROM Session WHERE uid = " + user.id);
+		try {
+			service.BridgeService.logout(user);
+		} catch (e:Dynamic) {
+			App.current.logError("Refresh token revocation failed for user " + user.id + " : " + Std.string(e));
+		}
 	}
 
 	/**
