@@ -194,6 +194,11 @@ class User extends Controller {
 				// le hash bcrypt de l'ancien mot de passe ne doit plus être accepté :
 				// camap-ts régénère pass2 à la prochaine connexion avec le nouveau mot de passe
 				user.pass2 = "";
+				// révoque le refresh token dans la même transaction que le changement de mot de passe.
+				// Ne pas passer par l'API (BridgeService.logout) ici : la ligne User est verrouillée
+				// jusqu'à la fin de la requête, camap-ts attendrait ce verrou pendant que camap-hx
+				// attend sa réponse (blocage jusqu'à l'expiration de l'appel HTTP)
+				user.currentRefreshToken = null;
 				user.update();
 
 				sugoi.db.Cache.destroy(key);
@@ -230,15 +235,11 @@ class User extends Controller {
 	}
 
 	/**
-		Ferme toutes les sessions ouvertes d'un utilisateur et révoque son refresh token
+		Ferme toutes les sessions ouvertes d'un utilisateur.
+		Le refresh token doit être révoqué par l'appelant (`user.currentRefreshToken = null`).
 	**/
 	function closeAllSessions(user:db.User):Void {
 		sys.db.Manager.cnx.request("DELETE FROM Session WHERE uid = " + user.id);
-		try {
-			service.BridgeService.logout(user);
-		} catch (e:Dynamic) {
-			App.current.logError("Refresh token revocation failed for user " + user.id + " : " + Std.string(e));
-		}
 	}
 
 	/**
