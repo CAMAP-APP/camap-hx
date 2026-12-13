@@ -10,6 +10,15 @@
 			Dernier login ::member.ldate:: <br/>				
 		</p>
 
+		::if loginAttempts > 0::
+		<p>
+			Tentatives de connexion échouées : <b>::loginAttempts::</b>
+			::if loginAttempts >= 5:: <span class="label label-danger">seuil de blocage atteint (attente de 5 min à 1 h entre deux essais)</span> ::end::
+			<br/>
+			<a href="/admin/user/clearLoginAttempts/::member.id::" class="btn btn-default btn-xs">Débloquer (remettre le compteur à zéro)</a>
+		</p>
+		::end::
+
 		<p>
 			Nbre de commandes : <a href="/db/UserContract/search?user=::member.id::">::orders::</a>
 		</p>

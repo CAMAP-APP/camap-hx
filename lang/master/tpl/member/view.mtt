@@ -89,7 +89,7 @@
 					??? 
 				::end::			
 				<br/>
-				::if member.pass==""::
+				::if !member.hasPassword()::
 					<div class="alert alert-danger">::_("This member has not set a password"):: </div>
 				::end::
 			</div>

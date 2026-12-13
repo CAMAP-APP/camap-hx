@@ -279,6 +279,48 @@ class User extends Object {
 		} 
 		return this.pass;
 	}
+
+	/**
+	 * Le compte a un mot de passe, en MD5 legacy (`pass`) ou en bcrypt (`pass2`, écrit par camap-ts)
+	 */
+	public function hasPassword():Bool {
+		return (pass != null && pass != "") || (pass2 != null && pass2 != "");
+	}
+
+	/**
+	 * Noms des compteurs de tentatives de connexion du compte dans la table Cache,
+	 * un par email (voir LoginAttemptService dans camap-ts)
+	 */
+	function getLoginAttemptsCacheNames():Array<String> {
+		var emails = [email];
+		if (email2 != null && email2 != "")
+			emails.push(email2);
+		return emails.map(e -> "login-attempts-" + haxe.crypto.Sha256.encode(StringTools.trim(e).toLowerCase()));
+	}
+
+	/**
+	 * Nombre de tentatives de connexion échouées en cours (le plus élevé des deux emails), 0 si aucune
+	 */
+	public function getLoginAttempts():Int {
+		var cnx = sys.db.Manager.cnx;
+		var names = getLoginAttemptsCacheNames().map(n -> cnx.quote(n)).join(",");
+		var rows = cnx.request('SELECT value FROM Cache WHERE name IN ($names) AND expire > NOW()');
+		var attempts = 0;
+		for (row in rows) {
+			var value:Null<Int> = Std.parseInt(Std.string(row.value));
+			if (value != null && value > attempts)
+				attempts = value;
+		}
+		return attempts;
+	}
+
+	/**
+	 * Remet à zéro les compteurs de tentatives de connexion du compte
+	 */
+	public function clearLoginAttempts():Void {
+		for (name in getLoginAttemptsCacheNames())
+			sugoi.db.Cache.destroy(name);
+	}
 	
 	/**
 	 * Renvoie les commandes actuelles du user
@@ -497,9 +539,9 @@ class User extends Object {
 		var uas = db.UserGroup.manager.search($group == App.current.user.getGroup(), false);
 		var ids = Lambda.map(uas, function(x) return x.user.id);
 		if (index == null && limit == null) {
-			return  db.User.manager.search($pass == "" && ($id in ids), {orderBy:lastName} ,false);
+			return  db.User.manager.search($pass == "" && $pass2 == "" && ($id in ids), {orderBy:lastName} ,false);
 		}else {
-			return  db.User.manager.search($pass == "" && ($id in ids), {limit:[index, limit] ,orderBy:lastName} , false);			
+			return  db.User.manager.search($pass == "" && $pass2 == "" && ($id in ids), {limit:[index, limit] ,orderBy:lastName} , false);			
 		}
 		
 	}

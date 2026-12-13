@@ -36,6 +36,16 @@ class User extends controller.Controller
 	public function doView(u:db.User){
 		view.member = u;
 		view.orders = db.UserOrder.manager.count($user==u || $user2==u);		
+		view.loginAttempts = u.getLoginAttempts();
+	}
+
+	/**
+	 *  Débloque un compte bloqué par la limite de tentatives de connexion
+	 */
+	@admin
+	function doClearLoginAttempts(user:db.User) {
+		user.clearLoginAttempts();
+		throw Ok('/admin/user/view/${user.id}', "Le compteur de tentatives de connexion a été remis à zéro");
 	}
 	
   

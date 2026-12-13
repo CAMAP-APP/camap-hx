@@ -191,9 +191,19 @@ class User extends Controller {
 				var user = db.User.manager.get(uid, true);
 				var pass = chpassform.getValueOf("pass1");
 				user.setPass(pass);
+				// le hash bcrypt de l'ancien mot de passe ne doit plus être accepté :
+				// camap-ts régénère pass2 à la prochaine connexion avec le nouveau mot de passe
+				user.pass2 = "";
+				// révoque le refresh token dans la même transaction que le changement de mot de passe.
+				// Ne pas passer par l'API (BridgeService.logout) ici : la ligne User est verrouillée
+				// jusqu'à la fin de la requête, camap-ts attendrait ce verrou pendant que camap-hx
+				// attend sa réponse (blocage jusqu'à l'expiration de l'appel HTTP)
+				user.currentRefreshToken = null;
 				user.update();
 
 				sugoi.db.Cache.destroy(key);
+				closeAllSessions(user);
+				user.clearLoginAttempts();
 
 				var m = new sugoi.mail.Mail();
 				m.setSender(App.current.getTheme().email.senderEmail, App.current.getTheme().name);
@@ -206,8 +216,7 @@ class User extends Controller {
 					emails.push(user.email2);
 				var params = {
 					user: user,
-					emails: emails.join(", "),
-					password: pass
+					emails: emails.join(", ")
 				}
 				m.setHtmlBody(app.processTemplate('mail/newPasswordConfirmed.mtt', params));
 				App.sendMail(m);
@@ -223,6 +232,14 @@ class User extends Controller {
 		view.step = step;
 		view.error = error;
 		view.title = definePassword == null ? "Changement de mot de passe" : t._("Create a password for your account");
+	}
+
+	/**
+		Ferme toutes les sessions ouvertes d'un utilisateur.
+		Le refresh token doit être révoqué par l'appelant (`user.currentRefreshToken = null`).
+	**/
+	function closeAllSessions(user:db.User):Void {
+		sys.db.Manager.cnx.request("DELETE FROM Session WHERE uid = " + user.id);
 	}
 
 	/**
