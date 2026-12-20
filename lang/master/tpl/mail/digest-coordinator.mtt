@@ -8,10 +8,13 @@
 </style>
 
 <div class="header-notifications">
-    Notifications dans le groupe ::group.name::
+    <p>Bonjour ::user.firstName::, voici les dernières notifications concernant les contrats que vous coordonnez.</p>
 </div>
 
 ::foreach n notifications::
+::if repeat.n.index > 0::
+<hr style="border: none; border-top: 1px solid #ddd; margin: 15px 0;" />
+::end::
 <div class="notification">
     ::raw n::
 </div>
