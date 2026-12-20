@@ -65,25 +65,27 @@ class Vendor extends Controller {
 		if (!app.user.canManageVendor(vendor))
 			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
 
-		app.session.addMessage("Attention, les fiches producteurs sont partagées entre les AMAP, n'ajoutez pas d'informations propres à votre AMAP.");
-
-		app.session.addMessage("Les producteurs peuvent a présent prendre le contrôle de leur fiche producteur, pour celà assurez-vous que l'email soit le même celui utilisé par le producteur sur son compte CAMAP.");
-
-		if (vendor.isDisabled()) {
-			app.session.addMessage('<b> Ce producteur est désactivé.</b>  ${vendor.getDisabledReason()}', true);
-		}
-
 		var form = VendorService.getForm(vendor);
 
 		if (form.isValid()) {
 			vendor.lock();
 			try {
 				vendor = VendorService.update(vendor, form.getDatasAsObject());
+				vendor.update();
+				throw Ok('/contractAdmin', t._("This supplier has been updated"));
 			} catch (e:tink.core.Error) {
-				throw Error(sugoi.Web.getURI(), e.message);
+				// pas de redirection : le formulaire réaffiché garde la saisie
+				app.session.addMessage(e.message, true);
 			}
-			vendor.update();
-			throw Ok('/contractAdmin', t._("This supplier has been updated"));
+		}
+
+		// ajoutés seulement à l'affichage, pour ne pas s'empiler après un enregistrement refusé
+		app.session.addMessage("Attention, les fiches producteurs sont partagées entre les AMAP, n'ajoutez pas d'informations propres à votre AMAP.");
+
+		app.session.addMessage("Les producteurs peuvent à présent prendre le contrôle de leur fiche producteur : pour cela, assurez-vous que l'email soit le même que celui utilisé par le producteur sur son compte CAMAP.");
+
+		if (vendor.isDisabled()) {
+			app.session.addMessage('<b> Ce producteur est désactivé.</b>  ${vendor.getDisabledReason()}', true);
 		}
 
 		view.form = form;
