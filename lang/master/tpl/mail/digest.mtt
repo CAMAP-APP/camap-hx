@@ -12,6 +12,9 @@
 </div>
 
 ::foreach n notifications::
+::if repeat.n.index > 0::
+<hr style="border: none; border-top: 1px solid #ddd; margin: 15px 0;" />
+::end::
 <div class="notification">
     ::raw n::
 </div>
