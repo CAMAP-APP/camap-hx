@@ -535,6 +535,12 @@ class Cron extends Controller {
 								text += p.user2.getCoupleName();
 							else
 								text += p.user.getCoupleName();
+							// getWhosTurn : false -> user, true -> user2
+							var turnUser:db.User = p.getWhosTurn(p.distribution) ? p.user2 : p.user;
+							if (turnUser.id == u.user.id)
+								text += ", <b>" + t._("It's your turn") + "</b>";
+							else
+								text += ", " + t._("It's his/her turn");
 						}
 						text += "</li>";
 					}
