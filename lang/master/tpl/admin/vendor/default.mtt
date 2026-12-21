@@ -1,0 +1,51 @@
+::use 'admin/design.mtt'::
+
+	<h2>Producteurs</h2>
+
+	<p>
+		<form class="form-search" action="/admin/vendor" method="get">
+			<div class="input-group">
+				<input type="text" class="form-control" name="search" value="::search::" placeholder="Id, nom, raison sociale, email, ville, code postal ou SIRET" />
+				<span class="input-group-btn">
+					<button type="submit" class="btn btn-default"><span class="glyphicon glyphicon-search"></span> Recherche producteur</button>
+				</span>
+			</div>
+		</form>
+	</p>
+
+	::if onlyDisabled::
+	<h3>Producteurs désactivés</h3>
+	::end::
+
+	::if vendors.length==0::
+	<p>Aucun producteur trouvé.</p>
+	::else::
+	<table class="table table-bordered table-condensed table-striped">
+		<tr>
+			<th>Id</th>
+			<th>Nom</th>
+			<th>Ville</th>
+			<th>Email</th>
+			<th>SIRET</th>
+			<th>Statut</th>
+		</tr>
+		::foreach v vendors::
+		<tr>
+			<td>#::v.id::</td>
+			<td><a href="/admin/vendor/view/::v.id::">::v.name::</a></td>
+			<td>::v.zipCode:: ::v.city::</td>
+			<td>::v.email::</td>
+			<td>::v.companyNumber::</td>
+			<td>
+				::if v.isDisabled()::
+				<span class="label label-danger">::v.getDisabledReasonLabel()::</span>
+				::else::
+				<span class="label label-success">Actif</span>
+				::end::
+			</td>
+		</tr>
+		::end::
+	</table>
+	::end::
+
+::end::

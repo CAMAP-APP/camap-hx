@@ -9,6 +9,7 @@ enum DisabledReason {
 	IncompleteLegalInfos; // 0 : incomplete legal infos
 	NotCompliantWithPolicy; // 1 : not compliant with policy
 	Banned; // 2 : banned by administrators
+	Inactive; // 3 : vendor disabled (e.g. activity stopped)
 }
 
 /**
@@ -184,7 +185,32 @@ class Vendor extends Object {
 			case DisabledReason.IncompleteLegalInfos: "Complétez votre SIRET et contactez le support.";
 			case DisabledReason.NotCompliantWithPolicy: "Producteur incompatible avec les CGU. Contactez le support.";
 			case DisabledReason.Banned: "Contactez le support.";
+			case DisabledReason.Inactive: "Producteur désactivé.";
 		};
+	}
+
+	/**
+	 * Libellés des raisons de désactivation, indexés comme l'enum (valeur stockée en base)
+	 */
+	public static function getDisabledReasonLabels():Array<{value:Int, label:String}> {
+		return [
+			{value: Type.enumIndex(DisabledReason.IncompleteLegalInfos), label: "Informations légales incomplètes"},
+			{value: Type.enumIndex(DisabledReason.NotCompliantWithPolicy), label: "Incompatible avec les CGU"},
+			{value: Type.enumIndex(DisabledReason.Banned), label: "Banni"},
+			{value: Type.enumIndex(DisabledReason.Inactive), label: "Producteur désactivé"},
+		];
+	}
+
+	public function getDisabledReasonLabel():Null<String> {
+		if (this.disabled == null)
+			return null;
+		var index = Type.enumIndex(this.disabled);
+		var reason = Lambda.find(getDisabledReasonLabels(), r -> r.value == index);
+		return reason == null ? null : reason.label;
+	}
+
+	public function getDisabledReasonIndex():Null<Int> {
+		return this.disabled == null ? null : Type.enumIndex(this.disabled);
 	}
 
 	function check() {

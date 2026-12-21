@@ -20,8 +20,8 @@ class Vendor extends Controller {
 
 	@tpl('neoPublic.mtt')
 	function doView(d:haxe.web.Dispatch, vendor:db.Vendor) {
-		if (vendor.disabled != null)
-			throw t._("Vendor is no Longer available");
+		if (vendor.isDisabled())
+			throw Error("/", 'Ce producteur n\'est plus référencé. ${vendor.getDisabledReason()}');
 
 		view.container = 'container-fluid';
 		view.og = {
