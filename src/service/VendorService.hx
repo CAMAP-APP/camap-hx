@@ -5,6 +5,7 @@ import sugoi.form.elements.Input.InputType;
 import sugoi.form.elements.IntInput;
 import sugoi.form.validators.EmailValidator;
 import tink.core.Error;
+import SiretValidator;
 
 typedef VendorDto = {
 	name:String,
@@ -130,6 +131,12 @@ class VendorService{
 		//email
 		if( vendor.email==null ) throw new Error("Vous devez définir un email pour ce producteur.");
 		if( !EmailValidator.check(vendor.email) ) throw new Error("Email invalide.");
+
+		//SIRET (producteurs français uniquement)
+		vendor.companyNumber = SiretValidator.normalize(vendor.companyNumber);
+		var isFrench:Bool = vendor.country == null || vendor.country == "" || vendor.country.toUpperCase() == "FR";
+		if( isFrench && SiretValidator.looksLikeSiren(vendor.companyNumber) ) throw new Error("Vous avez saisi un SIREN (9 chiffres) : ajoutez les 5 chiffres du numéro d'établissement (NIC).");
+		if( isFrench && !SiretValidator.isValid(vendor.companyNumber) ) throw new Error("Numéro SIRET invalide : vérifiez les 14 chiffres saisis.");
 
 		//desc
 		if( vendor.desc!=null && vendor.desc.length>1000) throw  new Error("Merci de saisir une description de moins de 1000 caractères");

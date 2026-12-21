@@ -99,15 +99,14 @@ class Contract extends Controller
 		form.addElement(new form.RawHtml("gdprDisclaimer", gdprHtml));
 
 		if (form.isValid()) {
-			var vendor = null;
 			try{
-				vendor = VendorService.create(form.getDatasAsObject());
+				var vendor = VendorService.create(form.getDatasAsObject());
+				throw Ok('/contract/insertChoose/'+vendor.id, t._("This supplier has been saved"));
 			}catch(e:Error){
-				throw Error(Web.getURI(),e.message);
+				// pas de redirection : le formulaire réaffiché garde la saisie
+				app.session.addMessage(e.message, true);
 			}
-			
-			throw Ok('/contract/insertChoose/'+vendor.id, t._("This supplier has been saved"));
-		}else{
+		}else if (!form.isSubmitted()){
 			form.getElement("name").value = name;
 		}
 
