@@ -1,6 +1,8 @@
 ::use 'admin/design.mtt'::
 
 	<div class="article">
+		<p><a href="/admin/group">&larr; Groupes</a></p>
+
 		<h4>Groupe #::group.id::</h4>
 		<h2>::group.name::</h2>
 
@@ -9,7 +11,7 @@
 			
 			::if group._contact!=null::
 			
-				Par <a href="/p/hosted/userGroup/::group._contact.id::/::group.id::">::group._contact.getName()::</a>
+				Par <a href="/admin/user/userGroup/::group._contact.id::/::group.id::">::group._contact.getName()::</a>
 				<p>
 					Tel. <b>::group._contact.phone::</b><br/>
 					Email <b>::group._contact.email::</b><br/>
@@ -22,7 +24,7 @@
 					<ul>
 					::foreach x memberof::
 						::if x.id!=group.id::
-						<li><a href="/p/hosted/group/::x.id::">#::x.id::-::x.name::</a></li>
+						<li><a href="/admin/group/view/::x.id::">#::x.id::-::x.name::</a></li>
 						::end::
 					::end::
 					</ul>
@@ -81,7 +83,7 @@
 				::foreach v vendors::
 				<tr>
 					<td>::v.id::</td>
-					<td><a href='/vendor/view/::v.id::'>::v.name::</a></td>
+					<td><a href='/admin/vendor/view/::v.id::'>::v.name::</a></td>
 				</tr>
 				::end::
 			</table>

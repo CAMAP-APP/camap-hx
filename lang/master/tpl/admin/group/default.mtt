@@ -27,7 +27,7 @@
 	<tr>
 		<td>::g.id::</td>
 		<td>
-			<a href="/admin/group/view/::g.id::" target="_blank">::g.name::</a>			
+			<a href="/admin/group/view/::g.id::">::g.name::</a>			
 		</td>
 		<td>
 			::if(g.zipCode!=null)::
