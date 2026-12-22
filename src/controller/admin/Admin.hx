@@ -95,6 +95,10 @@ class Admin extends Controller {
 		d.dispatch(new controller.admin.Group());
 	}
 
+	function doVendor(d:haxe.web.Dispatch) {
+		d.dispatch(new controller.admin.Vendor());
+	}
+
 	/**
 	 *  Display errors logged in DB
 	 */

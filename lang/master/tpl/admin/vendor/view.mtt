@@ -1,0 +1,74 @@
+::use 'admin/design.mtt'::
+
+	<p><a href="/admin/vendor">&larr; Producteurs</a></p>
+
+	<h2>#::vendor.id:: ::vendor.name::</h2>
+
+	<table class="table table-bordered table-condensed">
+		<tr><th>Raison sociale</th><td>::vendor.peopleName::</td></tr>
+		<tr><th>Email</th><td>::vendor.email::</td></tr>
+		<tr><th>Téléphone</th><td>::vendor.phone::</td></tr>
+		<tr><th>Adresse</th><td>::vendor.getAddress()::</td></tr>
+		<tr><th>SIRET</th><td>::vendor.companyNumber::</td></tr>
+		<tr>
+			<th>Compte producteur</th>
+			<td>
+				::if vendor._user!=null::
+				<a href="/admin/user/view/::vendor._user.id::">::vendor._user.getName()::</a>
+				::else::
+				Fiche non revendiquée
+				::end::
+			</td>
+		</tr>
+	</table>
+
+	<p>
+		<a href="/vendor/view/::vendor.id::" class="btn btn-default btn-sm" target="_blank">Fiche publique</a>
+		::if canEdit::
+		<a href="/vendor/edit/::vendor.id::" class="btn btn-default btn-sm">Modifier la fiche</a>
+		::end::
+	</p>
+
+	<h3>Statut</h3>
+
+	<p>
+		::if vendor.isDisabled()::
+		<span class="label label-danger">Désactivé : ::vendor.getDisabledReasonLabel()::</span>
+		::else::
+		<span class="label label-success">Actif</span>
+		::end::
+	</p>
+
+	<form action="/admin/vendor/setDisabled/::vendor.id::" method="post" class="form-inline">
+		<input type="hidden" name="token" value="::token::" />
+		<select name="reason" class="form-control">
+			<option value="">Actif</option>
+			::foreach r reasons::
+			<option value="::r.value::" ::attr selected (r.value==vendor.getDisabledReasonIndex()):: >::r.label::</option>
+			::end::
+		</select>
+		<button type="submit" class="btn btn-primary">Enregistrer</button>
+	</form>
+
+	<h3>Contrats en cours</h3>
+
+	::if catalogs.length==0::
+	<p>Aucun contrat en cours.</p>
+	::else::
+	<table class="table table-bordered table-condensed table-striped">
+		<tr>
+			<th>Contrat</th>
+			<th>Groupe</th>
+			<th>Fin</th>
+		</tr>
+		::foreach c catalogs::
+		<tr>
+			<td>::c.name::</td>
+			<td><a href="/admin/group/view/::c._group.id::">::c._group.name::</a></td>
+			<td>::hDate(c.endDate)::</td>
+		</tr>
+		::end::
+	</table>
+	::end::
+
+::end::
