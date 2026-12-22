@@ -56,6 +56,8 @@ class Vendor extends Controller {
 	function doAddImage(vendor:db.Vendor) {
 		if (!app.user.canManageVendor(vendor))
 			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
+		if (vendor.isLockedFor(app.user, true))
+			throw Error("/vendor/dashboard", "Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.");
 		view.vendor = vendor;
 	}
 
@@ -64,6 +66,8 @@ class Vendor extends Controller {
 	function doEdit(vendor:db.Vendor) {
 		if (!app.user.canManageVendor(vendor))
 			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
+		if (vendor.isLockedFor(app.user, true))
+			throw Error("/vendor/dashboard", "Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.");
 
 		var form = VendorService.getForm(vendor);
 
