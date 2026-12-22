@@ -22,7 +22,7 @@
 		::end::
 
 		<p>
-			Nbre de commandes : <a href="/db/UserContract/search?user=::member.id::">::orders::</a>
+			Nbre de commandes : <b>::orders::</b>
 		</p>
 
 		<a href="/member/loginas/::member.id::" class="btn btn-default btn-xs">Connexion sur son compte</a>
