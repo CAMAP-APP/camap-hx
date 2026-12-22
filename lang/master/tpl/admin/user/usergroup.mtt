@@ -1,7 +1,8 @@
 ::use 'admin/design.mtt'::
 
 	<div class="article">
-		
+		<p><a href="/admin/user/view/::member.id::">&larr; Fiche utilisateur</a></p>
+
 		<h2>
 			<a href="/admin/user/view/::member.id::" >::member.getName()::</a>
 		</h2> 

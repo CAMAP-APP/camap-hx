@@ -1,6 +1,8 @@
 ::use 'admin/design.mtt'::
 
 	<div class="article">
+		<p><a href="/admin/group">&larr; Groupes</a></p>
+
 		<h4>Groupe #::group.id::</h4>
 		<h2>::group.name::</h2>
 

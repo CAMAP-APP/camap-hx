@@ -1,6 +1,8 @@
 ::use 'admin/design.mtt'::
 
 	<div class="article">
+		<p><a href="/admin/user">&larr; Utilisateurs</a></p>
+
 		<h4>Utilisateur #::member.id::</h4>
 		<h2>::member.getName()::</h2>
 

@@ -1,7 +1,8 @@
 ::use 'admin/design.mtt'::
 
 	<div class="article">
-		
+		<p><a href="/admin/user">&larr; Utilisateurs</a></p>
+
 		<h2>Recherche d'utilisateurs</h2>
 		
 		<p>
