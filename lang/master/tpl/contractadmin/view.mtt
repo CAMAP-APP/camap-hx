@@ -1,5 +1,9 @@
 ::use 'contractadmin/design.mtt'::
 
+		$$neoModule(catalog-visibility-neo-container, catalogVisibility, {
+			catalogId: ::c.id::
+		})
+
 		<h3>::_("Summary")::</h3>
 		
 		<table class="table table-bordered" style="width:600px;">
@@ -35,7 +39,7 @@
 			</tr>
 			<tr>
 				<td>::_("First distribution date")::</td>
-				<td>::if contract._firstDistrib != null:: ::dDate(contract._firstDistrib.distribStartDate):: ::else:: ::dDate(contract.startDate):: ::end::</td>
+				<td>::if contract._firstDistrib != null:: ::dDate(contract._firstDistrib.distribStartDate):: ::else:: Non précisée ::end::</td>
 			</tr>
 		</table>
 
