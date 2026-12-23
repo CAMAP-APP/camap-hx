@@ -1,5 +1,9 @@
 ::use 'contractadmin/design.mtt'::
 
+		$$neoModule(catalog-visibility-neo-container, catalogVisibility, {
+			catalogId: ::c.id::
+		})
+
 		<h3>::_("Summary")::</h3>
 		
 		<table class="table table-bordered" style="width:600px;">
