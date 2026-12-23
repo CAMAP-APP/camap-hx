@@ -9,8 +9,6 @@ import tink.core.Error;
 
 enum PaymentContext {
 	PCAll;
-	PCGroupAdmin;
-	PCPayment;
 	PCManualEntry;
 }
 
@@ -24,12 +22,6 @@ class PaymentService {
 	 */
 	public static function makePaymentOperation(user:db.User, group:db.Group, type:String, amount:Float, name:String, ?relation:db.Operation,?remoteOpId:String):db.Operation {
 		if (type == payment.OnTheSpotPayment.TYPE) {
-			var onTheSpotAllowedPaymentTypes = service.PaymentService.getOnTheSpotAllowedPaymentTypes(group);
-			if (onTheSpotAllowedPaymentTypes.length == 1) {
-				// There is only one on the spot payment type so we can directly set it here
-				type = onTheSpotAllowedPaymentTypes[0].type;
-			}
-
 			if (relation != null) {
 				var relatedPaymentOperations = relation.getRelatedPayments();
 				for (operation in relatedPaymentOperations) {
@@ -260,7 +252,6 @@ class PaymentService {
 					new payment.Cash(),
 					new payment.Check(),
 					new payment.Transfer(),	
-					//new payment.MoneyPot(),
 					new payment.OnTheSpotPayment(),
 					new payment.OnTheSpotCardTerminal()						
 				];
@@ -270,72 +261,13 @@ class PaymentService {
 						default : null;
 					}
 
-			//when selecting wich payment types to enable
-			case PCGroupAdmin:
-				var allPaymentTypes = getPaymentTypes(PCAll);
-				//Exclude On the spot payment
-				var onTheSpot = Lambda.find(allPaymentTypes, function(x) return x.type == payment.OnTheSpotPayment.TYPE);
-				allPaymentTypes.remove(onTheSpot);
-				out = allPaymentTypes;
-
-
-			//For the payment page
-			case PCPayment:
-				if ( group.getAllowedPaymentTypes() == null ) return [];
-				//ontheSpot payment type replaces checks or cash
-			
-				var hasOnTheSpotPaymentTypes = false;
-				var all = getPaymentTypes(PCAll);
-				for ( paymentTypeId in group.getAllowedPaymentTypes() ){
-					var found = all.find(function(a) return a.type == paymentTypeId);
-					if (found != null)  {
-						if(found.onTheSpot==true){
-							hasOnTheSpotPaymentTypes = true;
-						}else{
-							out.push(found);
-						}
-					}
-				}
-				if(hasOnTheSpotPaymentTypes){
-					out.push(new payment.OnTheSpotPayment());
-				}
-
-			
 			//when a coordinator does a manual refund or adds manually a payment
 			case PCManualEntry:
-				//Exclude the MoneyPot payment
-				var paymentTypesInAdmin = getPaymentTypes(PCGroupAdmin);
-				var moneyPot = Lambda.find(paymentTypesInAdmin, function(x) return x.type == payment.MoneyPot.TYPE);
-				paymentTypesInAdmin.remove(moneyPot);
-				out = paymentTypesInAdmin;
+				//Exclude the virtual "on the spot" payment
+				out = getPaymentTypes(PCAll).filter(p -> p.type != payment.OnTheSpotPayment.TYPE);
 		}
 		return out;
 	}
-
-	/**
-	 * Returns all the payment types that are on the spot and that are allowed for this group
-	 * @param group
-	 * @return Array<payment.PaymentType>
-	 */
-	public static function getOnTheSpotAllowedPaymentTypes(group:db.Group):Array<payment.PaymentType> {
-		if (group.getAllowedPaymentTypes() == null)
-			return [];
-		var onTheSpotAllowedPaymentTypes:Array<payment.PaymentType> = [];
-		var onTheSpotPaymentTypes = payment.OnTheSpotPayment.getPaymentTypes();
-		var all = getPaymentTypes(PCAll);
-		for (paymentType in onTheSpotPaymentTypes) {
-			if (Lambda.has(group.getAllowedPaymentTypes(), paymentType)) {
-				var found = Lambda.find(all, function(a) return a.type == paymentType);
-				if (found != null) {
-					onTheSpotAllowedPaymentTypes.push(found);
-				}
-			}
-		}
-
-		return onTheSpotAllowedPaymentTypes;
-	}
-
-
 
 	/**
 	 * update user balance

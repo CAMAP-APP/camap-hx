@@ -642,9 +642,7 @@ class OrderService
 					"productName":o.productName,
 					"price":view.formatNum(o.productPrice),
 					"quantity":view.formatNum(o.quantity),
-					"fees":view.formatNum(o.fees),
-					"total":view.formatNum(o.total),
-					"paid":o.paid
+					"total":view.formatNum(o.total)
 				});				
 			}
 			
@@ -655,7 +653,7 @@ class OrderService
 				exportName = contract.group.name + " - " + contract.name;
 			}
 			
-			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name",  "productName", "price", "quantity", "fees", "total", "paid"], exportName+" - " + t._("Per member"));			
+			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name",  "productName", "price", "quantity", "total"], exportName+" - " + t._("Per member"));			
 			return null;
 		}else{
 			return orders;
@@ -807,7 +805,7 @@ class OrderService
 		multiDistrib:db.MultiDistrib, 
 		catalog:db.Catalog, 
 		userOrder:{id:Int, qt:Float} 
-	) : { subTotal: String, total: String, fees: String, basketTotal: String, nextQt: String } {
+	) : { total: String, basketTotal: String, nextQt: String } {
 
 		if ( multiDistrib == null && catalog == null ) {
 			throw new Error('You should provide at least a catalog or a multiDistrib');
@@ -860,22 +858,17 @@ class OrderService
 			service.SubscriptionService.createOrUpdateTotalOperation( subscription );				
 		}
 
-		var subTotal = updatedUserOrder.product.price * updatedUserOrder.quantity;
 		var basketTotal = updatedUserOrder.basket.total;
-		var fees : Float = 0;
-		var total = subTotal;
+		var total = updatedUserOrder.product.price * updatedUserOrder.quantity;
 		if ( updatedUserOrder.feesRate!=0 ) {
-			fees = subTotal * (updatedUserOrder.feesRate/100);
-			total += fees;
+			total += total * (updatedUserOrder.feesRate/100);
 		}
 
 		var productQt:Float = 1;
 		if (updatedUserOrder.product.qt != null) productQt = updatedUserOrder.product.qt;
 
 		return { 
-			subTotal: Formatting.formatNum(subTotal), 
 			total: Formatting.formatNum(total), 
-			fees: fees == 0 ? '' : Formatting.formatNum(fees), 
 			basketTotal: Formatting.formatNum(updatedUserOrder.basket.total),
 			nextQt: Formatting.formatNum(updatedUserOrder.quantity * productQt)
 		 };

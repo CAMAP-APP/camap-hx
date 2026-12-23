@@ -4,7 +4,6 @@ import db.Catalog;
 import service.SubscriptionService;
 import db.UserGroup;
 import sugoi.form.elements.RadioGroup;
-import payment.MoneyPot;
 import db.Basket;
 import Common;
 import db.Distribution;

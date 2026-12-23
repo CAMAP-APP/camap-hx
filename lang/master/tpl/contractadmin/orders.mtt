@@ -87,7 +87,7 @@
 			<table class="table table-bordered table-hover table-condensed"  style="width:100%;">
 
 				<tr class="darkhead">
-					<td colspan="7">
+					<td colspan="5">
 						<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
 							<div>
 								<div class="basketNumber" ::cond basket!=null:: >
@@ -114,10 +114,8 @@
 				<tr>
 					<th class="col-md-1">::_("Prod. ID")::</th>
 					<th class="col-md-2">::_("Qty")::</th>
-					<th class="col-md-4">::_("Product")::</th>
+					<th class="col-md-6">::_("Product")::</th>
 					<th class="col-md-1"><a href="#" data-toggle="tooltip" data-placement="top" title="::_("Unit price including taxes")::">::_("U.P||price per unit")::</a></th>
-					<th class="col-md-1 text-nowrap">Ss-total</th>
-					<th class="col-md-1">::_("Fees")::</th>
 					<th class="col-md-1">::_("Total")::</th>
 					::if(catalog.isVariableOrdersCatalog())::<th class="col-md-1"></th>::end::
 				</tr>
@@ -164,17 +162,6 @@
 						<td>
 							::formatNum(o.productPrice)::&nbsp;::currency()::
 						</td>
-						<td id="::o.id::_subTotal">
-							::formatNum(o.subTotal)::&nbsp;::currency()::
-						</td>
-						<td id="::o.id::_fees">
-							<!-- frais -->
-							::if o.percentageValue!=null::
-							<a href="#" data-toggle="tooltip" data-placement="top" title="::o.percentageName:: : ::o.percentageValue:: %">
-								::formatNum(o.fees)::&nbsp;::currency()::
-							</a>
-							::end::
-						</td>
 						<td  id="::o.id::_total">
 							<!-- total -->
 							::formatNum(o.total)::&nbsp;::currency()::
@@ -194,7 +181,7 @@
 				::end::
 
 				<tr style="background:#DDD;">
-					<th colspan="6">::_("Total")::</th>
+					<th colspan="4">::_("Total")::</th>
 					<th id="basket_::basket.num::_total">::formatNum(total)::&nbsp;::currency()::</th>
 					::if(catalog.isVariableOrdersCatalog())::<th></th>::end::
 				</tr>

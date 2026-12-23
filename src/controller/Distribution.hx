@@ -146,7 +146,6 @@ class Distribution extends Controller {
 		var md = db.MultiDistrib.get(date, place);
 
 		view.place = place;
-		view.onTheSpotAllowedPaymentTypes = service.PaymentService.getOnTheSpotAllowedPaymentTypes(app.user.getGroup());
 
 		if (type == null) {
 			// display form
@@ -217,14 +216,12 @@ class Distribution extends Controller {
 						"vendorId": o.product.vendorId,
 						"price": view.formatNum(o.productPrice),
 						"quantity": o.quantity,
-						"fees": view.formatNum(o.fees),
-						"total": view.formatNum(o.total),
-						"paid": o.paid
+						"total": view.formatNum(o.total)
 					});
 				}
 
 				sugoi.tools.Csv.printCsvDataFromObjects(data, [
-					"userId", "userName", "productName", "ref", "catalogName", "catalogId", "vendorId", "price", "quantity", "fees", "total", "paid"
+					"userId", "userName", "productName", "ref", "catalogName", "catalogId", "vendorId", "price", "quantity", "total"
 				], "Export-commandes-" + date.toString().substr(0, 10) + "-CAMAP");
 				return;
 			}

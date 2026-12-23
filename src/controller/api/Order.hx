@@ -122,9 +122,7 @@ class Order extends Controller
 
 		Sys.print( Json.stringify( { 
 			success : true,
-			 subTotal: updated.subTotal,
 			 total: updated.total,
-			 fees: updated.fees,
 			 basketTotal: updated.basketTotal,
 			 nextQt: updated.nextQt 
 		} ) );

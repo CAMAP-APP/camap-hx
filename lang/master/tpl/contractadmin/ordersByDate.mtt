@@ -48,7 +48,7 @@
 				::if orders[i-1]==null || m.userName != orders[i-1].userName || m.userName2 != orders[i-1].userName2::
 				
 					<tr class="darkhead">
-						<td colspan="9">
+						<td colspan="6">
 							
 							::set basket = getBasket(m.basketId)::
 							
@@ -75,8 +75,6 @@
 						<th>::_("Ref")::</th>
 						<th>::_("Product")::</th>
 						<th><a href="#" data-toggle="tooltip" data-placement="top" title="::_("Unit price incl. VAT")::">::_("U.P.")::</a></th>
-						<th>::_("Sub-total")::</th>
-						<th>::_("Fees")::</th>
 						<th>::_("Total")::</th>
 						
 					</tr>
@@ -107,17 +105,6 @@
 						::formatNum(m.productPrice)::&nbsp;::currency()::
 					</td>
 					<td>
-						::formatNum(m.subTotal)::&nbsp;::currency()::
-					</td>
-					<td>
-						<!-- fees -->
-						::if m.percentageValue!=null::
-						<a href="#" data-toggle="tooltip" data-placement="top" title="::m.percentageName:: : ::m.percentageValue:: %">
-							::formatNum(m.fees)::&nbsp;::currency()::
-						</a>
-						::end::
-					</td>
-					<td>
 						<!-- total -->
 						::formatNum(m.total)::&nbsp;::currency()::
 						::set total = total + m.total::
@@ -132,7 +119,7 @@
 				::if  ctotal && (orders[i+1]==null || m.catalogName != orders[i+1].catalogName || m.userName != orders[i+1].userName )::
 					
 					<tr style="background:#DDD;">					
-						<th colspan="7" class="text-right">Total ::m.catalogName::</th>
+						<th colspan="5" class="text-right">Total ::m.catalogName::</th>
 						<th>::formatNum(contractTotal)::&nbsp;::currency()::</th>					
 						
 						::set contractTotal = 0::
@@ -144,7 +131,7 @@
 				
 					::if subtotal!=0:: 
 					<tr style="border-top:2px solid #AAA;">					
-						<th colspan="7" class="text-right">::_("Total member")::</th>
+						<th colspan="5" class="text-right">::_("Total member")::</th>
 						<th>::formatNum(subtotal)::&nbsp;::currency()::</th>					
 						::set subtotal = 0::
 					</tr>
@@ -156,7 +143,7 @@
 				
 			<!-- big total -->
 			<tr style="background:#CCC;font-size:1.3em;">					
-				<th colspan="7" class="text-right">::_("Total of all orders:"):: </th>
+				<th colspan="5" class="text-right">::_("Total of all orders:"):: </th>
 				<th>::formatNum(total)::&nbsp;::currency()::</th>					
 			</tr>
 				
