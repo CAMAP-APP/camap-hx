@@ -24,10 +24,9 @@
 					<table class="table table-bordered table-condensed text-center ::disabled::" >
 						<tr class="greyhead">
 							<th class="col-md-1">::_("Qty||short version for quantity")::</th>
-							<th class="col-md-4">::_("Product")::</th>
+							<th class="col-md-5">::_("Product")::</th>
 							<th class="col-md-1"><a href="#" data-toggle="tooltip" data-placement="top" title="::_('Unit price including taxes')::">::_("U.P||short version of price per unit")::</a></th>
 							<th class="col-md-2">::_("Sub-total")::</th>
-							<th class="col-md-1">::_("Fees")::</th>
 							<th class="col-md-1">::_("Total")::</th>
 						</tr>
 						::set total = 0::
@@ -49,9 +48,6 @@
 									::formatNum(o.subTotal)::&nbsp;::currency()::
 								</td>
 								<td style="vertical-align: middle;">
-									$$nullSafe(::formatNum(o.fees)::)
-								</td>
-								<td style="vertical-align: middle;">
 									::formatNum(o.total)::&nbsp;::currency()::
 									::set total = total + o.total::
 								</td>
@@ -59,7 +55,7 @@
 							</tr>
 						::end::	
 						<tr>
-							<td colspan="4"></td>
+							<td colspan="3"></td>
 							<td style="vertical-align: middle;">TOTAL</td>
 							<td style="vertical-align: middle;"><b>::formatNum(total)::&nbsp;::currency()::</b></td>
 						</tr>

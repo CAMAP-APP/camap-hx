@@ -688,9 +688,7 @@ class ContractAdmin extends Controller {
 						"productName": o.productName,
 						"price": view.formatNum(o.productPrice),
 						"quantity": view.formatNum(o.quantity),
-						"fees": view.formatNum(o.fees),
-						"total": view.formatNum(o.total),
-						"paid": o.paid
+						"total": view.formatNum(o.total)
 					});
 				}
 			}
@@ -699,7 +697,7 @@ class ContractAdmin extends Controller {
 				+ " - "
 				+ t._("Delivery ::contractName:: ", {contractName: catalog.name})
 				+ args.d.date.toString().substr(0, 10);
-			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name", "productName", "price", "quantity", "fees", "total", "paid"],
+			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name", "productName", "price", "quantity", "total"],
 				exportName + " - " + t._("Per member"));
 		}
 	}

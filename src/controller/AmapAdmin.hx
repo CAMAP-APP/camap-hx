@@ -29,8 +29,6 @@ class AmapAdmin extends Controller
 		//lance un event pour demander aux plugins si ils veulent ajouter un item dans la nav
 		var nav = new Array<Link>();
 		
-		nav.push({id:"payments",link:"/amapadmin/payments",name: t._("Means of payment"),icon:"payment-type" });
-
 		var e = Nav(nav,"groupAdmin");
 		app.event(e);
 		view.nav = e.getParameters()[0];
@@ -281,62 +279,4 @@ class AmapAdmin extends Controller
 		view.form = f;
 	}
 	
-	/**
-	 * payment types config
-	 */
-	@tpl("form.mtt")
-	function doPayments(){
-		
-		var f = new sugoi.form.Form("paymentTypes");
-		var types = service.PaymentService.getPaymentTypes(PCGroupAdmin);
-		var formdata = [for (t in types){label:t.name, value:t.type, desc:t.adminDesc, docLink:t.docLink}];		
-		var selected = app.user.getGroup().getAllowedPaymentTypes();
-		f.addElement(new sugoi.form.elements.CheckboxGroup("paymentTypes", t._("Authorized payment types"),formdata, selected) );
-		
-		var group = app.user.getGroup();
-
-		// if (group.checkOrder == ""){
-		// 	group.lock();
-		// 	group.checkOrder = app.user.getGroup().name;
-		// 	group.update();
-		// }
-		// f.addElement( new sugoi.form.elements.StringInput("checkOrder", t._("Make the check payable to"), app.user.getGroup().checkOrder, false)); 
-		f.addElement( new sugoi.form.elements.StringInput("IBAN", t._("IBAN of your bank account for transfers"), app.user.getGroup().IBAN, false)); 
-		//f.addElement( new sugoi.form.elements.Checkbox("allowMoneyPotWithNegativeBalance", t._("Allow money pots with negative balance"), app.user.getGroup().allowMoneyPotWithNegativeBalance));
-		//avoid modifiying another group
-		var groupId = new sugoi.form.elements.IntInput("groupId","groupId",group.id);
-		groupId.inputType = InputType.ITHidden;
-		f.addElement( groupId );
-
-		if (f.isValid()){
-			
-			if( f.getValueOf("groupId") != group.id ) throw "Vous avez changé de groupe.";
-
-
-
-			group.lock();
-			var paymentTypes:Array<String> = f.getValueOf("paymentTypes");
-
-			if(paymentTypes.length==0){
-				throw Error(sugoi.Web.getURI(),"Vous devez choisir au moins un moyen de paiement");
-			}
-
-			if(paymentTypes.has(payment.MoneyPot.TYPE) && paymentTypes.length>1) {
-				throw Error(sugoi.Web.getURI(),"Le paiement Cagnotte ne peut pas être utilisé en même temps que d'autres moyens de paiements.");
-			}
-			
-			group.setAllowedPaymentTypes(paymentTypes);
-			// group.checkOrder = f.getValueOf("checkOrder");
-			group.IBAN = f.getValueOf("IBAN");
-			// group.allowMoneyPotWithNegativeBalance = f.getValueOf("allowMoneyPotWithNegativeBalance");
-			group.update();
-			
-			throw Ok("/amapadmin/payments", t._("Payment options updated"));
-			
-		}
-		
-		view.title = t._("Means of payment");
-		view.form = f;
-	}
-
 }

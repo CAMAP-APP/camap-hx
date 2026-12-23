@@ -30,7 +30,7 @@
 				::if orders[i-1]==null || m.userName != orders[i-1].userName || m.userName2 != orders[i-1].userName2::
 				
 					<tr style="background-color:#666;">
-						<td colspan="9" style="font-size:120%;color:#e7e7e7;">
+						<td colspan="6" style="font-size:120%;color:#e7e7e7;">
 							::m.userName:: 
 							::if m.userName2!=null::
 								<span class="glyphicon glyphicon-refresh"></span> en alternance avec ::m.userName2::
@@ -44,10 +44,7 @@
 						<th>::_("Ref")::</th>
 						<th>::_("Product")::</th>
 						<th><a href="#" data-toggle="tooltip" data-placement="top" title="::_("Unit price incl. VAT")::">::_("U.P.")::</a></th>
-						<th>::_("Sub-total")::</th>
-						<!-- <th>::_("Fees")::</th> --><!--ne pas afficher colonne fees-->
 						<th>::_("Total")::</th>
-						<th>::_("Paid")::</th>
 					</tr>
 			
 				::end::
@@ -76,31 +73,11 @@
 						::formatNum(m.productPrice)::<!--&nbsp;::currency()::--><!--ne pas afficher € pour copier/coller dans tableur-->
 					</td>
 					<td>
-						::formatNum(m.subTotal)::<!--&nbsp;::currency()::--><!--ne pas afficher € pour copier/coller dans tableur-->
-					</td>
-					<!--ne pas afficher colonne fees-->
-					<!--
-					<td>
-						::if m.percentageValue!=null::
-						<a href="#" data-toggle="tooltip" data-placement="top" title="::m.percentageName:: : ::m.percentageValue:: %">
-							::formatNum(m.fees)::&nbsp;::currency()::
-						</a>
-						::end::
-					</td>
-					-->
-					<td>
 						<!-- total -->
-						::formatNum(m.total)::&nbsp;::currency()::
+						::formatNum(m.total)::<!--&nbsp;::currency()::--><!--ne pas afficher € pour copier/coller dans tableur-->
 						::set total = total + m.total::
 						::set subtotal = subtotal + m.total::
 						::set contractTotal = contractTotal + m.total::
-					</td>
-					<td>
-						::if m.paid==true::
-						<span style="color:#00AA00;">::_("Paid")::</span>
-						::else::
-						<span style="color:#DD0000;">::_("Not paid")::</span>
-						::end::
 					</td>
 					
 				</tr>
@@ -109,9 +86,8 @@
 				::if  ctotal && (orders[i+1]==null || m.catalogName != orders[i+1].catalogName || m.userName != orders[i+1].userName )::
 					
 					<tr style="background:#DDD;">					
-						<th colspan="7" class="text-right">Total ::m.catalogName::</th>
+						<th colspan="5" class="text-right">Total ::m.catalogName::</th>
 						<th>::formatNum(contractTotal)::&nbsp;::currency()::</th>					
-						<th></th>
 						::set contractTotal = 0::
 					</tr>
 				::end::
@@ -121,9 +97,8 @@
 				
 					::if subtotal!=0:: 
 					<tr style="border-top:2px solid #AAA;">					
-						<th colspan="7" class="text-right">::_("Total member")::</th>
+						<th colspan="5" class="text-right">::_("Total member")::</th>
 						<th>::formatNum(subtotal)::&nbsp;::currency()::</th>					
-						<th></th>
 						::set subtotal = 0::
 					</tr>
 					::end::
@@ -134,9 +109,8 @@
 				
 			<!-- big total -->
 			<tr style="background:#CCC;font-size:1.3em;">					
-				<th colspan="7" class="text-right">::_("Total of all orders:"):: </th>
+				<th colspan="5" class="text-right">::_("Total of all orders:"):: </th>
 				<th>::formatNum(total)::&nbsp;::currency()::</th>					
-				<th></th>
 			</tr>
 				
 

@@ -168,7 +168,7 @@ class App {
 
 		return HttpUtil.fetch( "/api/order/updateOrderQuantity/" + userId + args, POST, { id: userOrderId, qt: nextQt }, JSON )
 		.then( function( data : Dynamic ) {
-			// var data : { success: Bool, subTotal: String, total: String, fees: String, basketTotal: String, nextQt: String } = tink.Json.parse(data);
+			// var data : { success: Bool, total: String, basketTotal: String, nextQt: String } = tink.Json.parse(data);
 
 			input.style.color = 'initial';
 
@@ -188,13 +188,7 @@ class App {
 				qtTxt.innerHTML = data.nextQt + "&nbsp;" + unit;
 			} catch (e:Dynamic) {js.Browser.console.error(e);}
 			try {	
-				js.Browser.document.getElementById(userOrderId + "_subTotal").innerHTML = data.subTotal + "&nbsp;" + currency;
-			} catch (e:Dynamic) {js.Browser.console.error(e);}
-			try {	
 				js.Browser.document.getElementById(userOrderId + "_total").innerHTML = data.total + "&nbsp;" + currency;
-			} catch (e:Dynamic) {js.Browser.console.error(e);}
-			try {	
-				js.Browser.document.getElementById(userOrderId + "_fees").innerHTML = data.fees == "" ? "" : data.fees + "&nbsp;" + currency;
 			} catch (e:Dynamic) {js.Browser.console.error(e);}
 		})
 		.catchError( function(data) {
