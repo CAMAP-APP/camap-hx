@@ -232,43 +232,4 @@ class CatalogService{
 		}
 	}
 
-	/**
-		update future distribs start/end Order Dates
-	**/
-	public static function updateFutureDistribsStartEndOrdersDates( catalog : db.Catalog, newOrderStartDays : Int, newOrderEndHours : Int ) : String {
-
-		if ( newOrderStartDays != null || newOrderEndHours != null ) {
-
-			var futureDistribs = db.Distribution.manager.search( $catalog == catalog && $date > Date.now(), { orderBy : date }, true );
-			for ( distrib in futureDistribs ) {
-
-				if ( newOrderStartDays != null ) {	
-					distrib.orderStartDate = DateTools.delta( distrib.date, -1000.0 * 60 * 60 * 24 * newOrderStartDays );
-				}
-	
-				if ( newOrderEndHours != null ) {	
-					distrib.orderEndDate = DateTools.delta( distrib.date, -1000.0 * 60 * 60 * newOrderEndHours );
-				}
-
-				distrib.update();				
-			}
-
-			var message = '<br/>Attention ! ';
-			
-			if ( newOrderStartDays != null && newOrderEndHours != null ) {
-				message += 'Les nouveaux délais d\'ouverture et de fermeture de commande ont été appliqués à toutes les distributions à venir. 
-				Si vous aviez personnalisé des dates d\'ouverture ou de fermeture, ces personnalisations ont été écrasées.';
-			} else if ( newOrderStartDays != null ) {
-				message += 'Le nouveau délai d\'ouverture de commande a été appliqué à toutes les distributions à venir. 
-				Si vous aviez personnalisé des dates d\'ouverture, ces personnalisations ont été écrasées.';
-			} else {
-				message += 'Le nouveau délai de fermeture de commande a été appliqué à toutes les distributions à venir. 
-				Si vous aviez personnalisé des dates de fermeture, ces personnalisations ont été écrasées.';
-			}
-
-			return message;
-		}
-		return null;
-	}
-
 }
