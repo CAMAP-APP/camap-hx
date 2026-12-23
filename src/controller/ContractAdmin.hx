@@ -719,7 +719,8 @@ class ContractAdmin extends Controller {
 			d = args.d;
 		}
 
-		for (o in contract.getOrders(d)) {
+		var orders = contract.getOrders(d);
+		for (o in orders) {
 			o.lock();
 			o.productPrice = o.product.price;
 			if (contract.hasPercentageOnOrders()) {
@@ -727,6 +728,7 @@ class ContractAdmin extends Controller {
 			}
 			o.update();
 		}
+		SubscriptionService.updateTotalOperations(orders);
 		throw Ok("/contractAdmin/orders/" + contract.id + "?d=" + args.d.id, t._("Prices are now up to date."));
 	}
 
