@@ -3,21 +3,9 @@ import Common;
 import db.Catalog;
 import db.MultiDistrib;
 import db.UserOrder;
-import db.VolunteerRole;
-import form.CamapDatePicker;
-import form.CamapForm;
-import service.CatalogService;
 import service.OrderService;
-import service.SubscriptionService;
-import service.VendorService;
 import sugoi.Web;
-import sugoi.form.Form;
-import sugoi.form.elements.Checkbox;
-import sugoi.form.elements.Input;
-import sugoi.form.elements.IntInput;
-import sugoi.form.elements.Selectbox;
 import tink.core.Error;
-import tools.DateTool;
 
 class Contract extends Controller
 {
@@ -60,70 +48,34 @@ class Contract extends Controller
 	}
 
 	/**
-		3- Select CSA Variable / CSA Constant Contract
+		3- Select CSA Variable / CSA Constant Contract (neo module : camap-ts catalogTypeChoice)
 	**/
-	@tpl("contract/insertChoose.mtt")
+	@logged @tpl("neo.mtt")
 	function doInsertChoose(vendor:db.Vendor) {
+		checkCanCreateCatalog(vendor);
 
-		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
-		if (vendor.isDisabled()) {
-			throw Error("/contract/defineVendor/","Ce producteur est désactivé. Raison : " + vendor.getDisabledReason() );
-		}
-
-		view.vendor = vendor;
-		
+		view.containerId = "catalogTypeChoice";
+		view.module = "catalogTypeChoice";
+		view.args = {vendorId: vendor.id};
 	}
-	
+
 	/**
-	 * 4 - create the contract
-	 */
-	@logged @tpl("contract/insert.mtt")
-	function doInsert( vendor : db.Vendor, ?type = 1 ) {
+		4 - create the contract (neo module : camap-ts catalogCreate)
+	**/
+	@logged @tpl("neo.mtt")
+	function doInsert(vendor:db.Vendor, ?type = 1) {
+		checkCanCreateCatalog(vendor);
 
-		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
-		
-		view.title = if (type==1){
-			"Créer un contrat AMAP variable";
-		}else{
-			"Créer un contrat AMAP classique";
-		}		
-		var catalog = new db.Catalog();
-		catalog.type = type;
-		catalog.group = app.user.getGroup();
-		catalog.vendor = vendor;
+		view.containerId = "catalogCreate";
+		view.module = "catalogCreate";
+		view.args = {groupId: app.user.getGroup().id, vendorId: vendor.id, type: type};
+	}
 
-		var form = CatalogService.getForm(catalog);
-		
-		if ( form.checkToken() ) {
-
-			form.toSpod( catalog );
-			
-			try {
-				CatalogService.checkFormData(catalog,form);			
-				catalog.insert();
-
-				//Let's add the Volunteer Roles for the number of volunteers needed
-				service.VolunteerService.createRoleForContract( catalog, form.getValueOf("distributorNum") );
-				
-				//rights
-				if( vendor.user != null ) {
-					db.UserGroup.getOrCreate( vendor.user, app.user.getGroup() );
-				}
-				if ( catalog.contact != null ) {
-					var ua = db.UserGroup.get( catalog.contact, app.user.getGroup(), true );
-					ua.giveRight(ContractAdmin( catalog.id ));
-					ua.giveRight(Messages);
-					ua.giveRight(Membership);
-					ua.update();
-				}
-			} catch ( e : Error ) {
-				throw Error( '/contract/insert/' + vendor.id, e.message );
-			}
-			
-			throw Ok( "/contractAdmin/view/" + catalog.id, t._("New catalog created") );
-		}
-		
-		view.form = form;
+	function checkCanCreateCatalog(vendor:db.Vendor):Void {
+		if (!app.user.canManageAllContracts())
+			throw Error('/', t._("Forbidden action"));
+		if (vendor.isDisabled())
+			throw Error("/contract/defineVendor/", "Ce producteur est désactivé. Raison : " + vendor.getDisabledReason());
 	}
 
 	/**

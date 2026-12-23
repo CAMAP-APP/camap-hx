@@ -39,7 +39,7 @@
 			</tr>
 			<tr>
 				<td>::_("First distribution date")::</td>
-				<td>::if contract._firstDistrib != null:: ::dDate(contract._firstDistrib.distribStartDate):: ::else:: ::dDate(contract.startDate):: ::end::</td>
+				<td>::if contract._firstDistrib != null:: ::dDate(contract._firstDistrib.distribStartDate):: ::else:: Non précisée ::end::</td>
 			</tr>
 		</table>
 

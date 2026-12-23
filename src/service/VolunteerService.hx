@@ -195,20 +195,6 @@ class VolunteerService
 		multidistrib.update();
 	}
 
-	public static function createRoleForContract(c:db.Catalog,number:Int){
-		var t = sugoi.i18n.Locale.texts;
-		number = number>20 ? 20 : number;
-		for ( i in 1...(number+1) ) {
-			
-			var role = new db.VolunteerRole();
-			role.name = t._("Duty period");
-			role.name += " " + c.name + " " + i;
-			role.group = c.group;
-			role.catalog = c;
-			role.insert();	
-		}
-	}
-
 	public static function isNumberOfDaysValid( numberOfDays: Int, type: String ) {
 
 		var t = sugoi.i18n.Locale.texts;
