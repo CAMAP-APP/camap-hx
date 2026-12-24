@@ -1043,6 +1043,33 @@ class SubscriptionService {
 		SubscriptionService.areVarOrdersValid(subscription);
 	}
 
+	/**
+		Check orders sent by a user : distributions and products must belong to the catalog.
+		Only managers can change the orders of a distribution whose orders are closed.
+		Distributions not yet open are allowed : a member can copy an order to the next distributions.
+	**/
+	public static function checkOrders(catalog:db.Catalog, orders:Array<{id:Int, orders:Array<{productId:Int, qty:Float}>}>, isManager:Bool):Void {
+		if (orders == null) return;
+		var now = Date.now().getTime();
+
+		for (d in orders) {
+			var distribution = db.Distribution.manager.get(d.id, false);
+			if (distribution == null || distribution.catalog.id != catalog.id) {
+				throw new Error(403, "Cette distribution ne fait pas partie du contrat.");
+			}
+			if (d.orders.length == 0) continue;
+			if (!isManager && distribution.orderEndDate != null && distribution.orderEndDate.getTime() <= now) {
+				throw new Error(403, 'Les commandes sont fermées pour la distribution du ${Formatting.dDate(distribution.date)}.');
+			}
+			for (order in d.orders) {
+				var product = db.Product.manager.get(order.productId, false);
+				if (product == null || product.catalog.id != catalog.id) {
+					throw new Error(403, "Ce produit ne fait pas partie du contrat.");
+				}
+			}
+		}
+	}
+
 	function setOrders(sub:db.Subscription, orders:Array<{id:Int, orders:Array<{productId:Int, qty:Float}>}>) {
 		for (d in orders) {
 			for (order in d.orders) {
