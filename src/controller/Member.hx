@@ -157,19 +157,14 @@ class Member extends Controller
 		checkToken();
 	}
 	
-	@tpl('member/balance.mtt')
+	/**
+	 * Balance of the members (neo module : camap-ts memberBalances)
+	 */
+	@tpl("neo.mtt")
 	function doBalance(){
-
-		if(app.params.get("refresh")=="1"){
-			var group = app.user.getGroup();
-			for(m in group.getMembers()){
-				service.PaymentService.updateUserBalance(m, group);	
-			}
-		}
-
-		view.balanced = db.UserGroup.manager.search($group == app.user.getGroup() && $balance == 0.0, false);
-		view.credit = db.UserGroup.manager.search($group == app.user.getGroup() && $balance > 0, false);
-		view.debt = db.UserGroup.manager.search($group == app.user.getGroup() && $balance < 0, false);
+		view.containerId = "memberBalances";
+		view.module = "memberBalances";
+		view.args = {groupId: app.user.getGroup().id};
 	}
 
 	/**

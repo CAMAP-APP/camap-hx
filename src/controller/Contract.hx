@@ -140,6 +140,8 @@ class Contract extends Controller
 			orderOp.amount = -newTotal;
 			orderOp.update();
 			
+			service.SubscriptionService.updateTotalOperations(orders_out);
+
 			app.event(MakeOrder(orders_out));
 				
 			throw Ok("/history", t._("Your order has been updated"));

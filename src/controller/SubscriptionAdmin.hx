@@ -465,54 +465,15 @@ class SubscriptionAdmin extends controller.Controller {
 		view.form = form;
 	}
 
+	/**
+		Record the payments of all the subscriptions of a catalog (neo module : camap-ts massPayments)
+	**/
 	@tpl("contractadmin/masspayments.mtt")
 	function doMassPayments(catalog:db.Catalog) {
 		if (!app.user.canManageContract(catalog))
 			throw Error('/', t._('Access forbidden'));
-		var catalogSubscriptions = SubscriptionService.getCatalogSubscriptions(catalog);
 
-		view.catalog = catalog;
 		view.c = catalog;
-		view.subscriptions = catalogSubscriptions;
-		catalogSubscriptions.sort((a, b) -> db.User.sortCompare(a.user, b.user));
-
-		var paymentTypes = service.PaymentService.getPaymentTypes(PCManualEntry, catalog.group);
-		var out = [];
-		var selected = null;
-		for (paymentType in paymentTypes) {
-			out.push({label: paymentType.name, value: paymentType.type});
-			if (paymentType.type == Check.TYPE)
-				selected = Check.TYPE;
-		}
-		view.paymentTypes = out;
-		view.selected = selected;
-		view.dateToString = Formatting.shortDate;
-		view.subscriptionService = SubscriptionService;
 		view.nav.push('subscriptions');
-
-		if (checkToken()) {
-			var params = Web.getParams();
-			for (sub in catalogSubscriptions.copy()) {
-				var amount = 0.0;
-				if (params.get('sub${sub.id}_amount') == null || params.get('sub${sub.id}_amount') == "") {
-					amount = null;
-				} else {
-					amount = params.get('sub${sub.id}_amount').parseFloat();
-				}
-				if (amount != null) {
-					var paymentType = params.get('sub${sub.id}_paymentType');
-					var label = params.get('sub${sub.id}_label');
-
-					var op = PaymentService.makePaymentOperation(sub.user, catalog.group, paymentType, amount, label);
-					op.subscription = sub;
-					op.pending = false;
-					op.update();
-				} else {
-					catalogSubscriptions.remove(sub);
-				}
-			}
-
-			throw Ok(sugoi.Web.getURI(), catalogSubscriptions.length + " paiements saisis, les soldes ont été mis à jour.");
-		}
 	}
 }

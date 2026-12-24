@@ -59,6 +59,7 @@ class Subscriptions extends controller.Controller
 
 			//update sub
 			sub.lock();
+			var previousUser = sub.user;
 			sub.user = db.User.manager.get(form.getValueOf("user"));
 			sub.update();
 
@@ -81,6 +82,10 @@ class Subscriptions extends controller.Controller
 				op.user = sub.user;
 				op.update();
 			}
+			// updateUserBalance() would add the previous user to the group
+			if (previousUser.isMemberOf(sub.catalog.group))
+				PaymentService.updateUserBalance(previousUser, sub.catalog.group);
+			PaymentService.updateUserBalance(sub.user, sub.catalog.group);
 
 			throw Ok("/contractAdmin/subscriptions/edit/"+sub.id,"souscription réattribuée");
 		}
