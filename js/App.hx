@@ -250,7 +250,7 @@ class App {
 	/**
 	 * Displays a login box
 	 */
-	public function loginBox(redirectUrl:String,sid:String,?message:String,?phoneRequired=false,?addressRequired=false,?openRegistration=false,?invitedUserEmail:String, ?invitedGroupId:Int, ?asDialog:Bool) {	
+	public function loginBox(redirectUrl:String,sid:String,?message:String,?phoneRequired=false,?addressRequired=false,?openRegistration=false,?invitedUserEmail:String, ?invitedGroupId:Int, ?asDialog:Bool, ?invitationKey:String) {	
         var node = js.Browser.document.createDivElement();
 		node.id = "login-registration-container";
 		js.Browser.document.body.appendChild(node);
@@ -266,6 +266,7 @@ class App {
             openRegistration: openRegistration,
             invitedUserEmail: invitedUserEmail,
             invitedGroupId: invitedGroupId,
+            invitationKey: invitationKey,
             asDialog: asDialog
         });
 	}
@@ -273,8 +274,8 @@ class App {
 	/**
 	 *  Displays a sign up box
 	 */
-	public function registerBox(redirectUrl:String,sid:String,?message:String,?phoneRequired=false,?addressRequired=false, ?invitedUserEmail:String, ?invitedGroupId:Int) {
-        loginBox(redirectUrl, sid, message, phoneRequired, addressRequired, true, invitedUserEmail, invitedGroupId);
+	public function registerBox(redirectUrl:String,sid:String,?message:String,?phoneRequired=false,?addressRequired=false, ?invitedUserEmail:String, ?invitedGroupId:Int, ?invitationKey:String) {
+        loginBox(redirectUrl, sid, message, phoneRequired, addressRequired, true, invitedUserEmail, invitedGroupId, true, invitationKey);
 	}
 
 	public function membershipBox(userId:Int,userName:String,groupId:Int,?callbackUrl:String,?distributionId:Int){

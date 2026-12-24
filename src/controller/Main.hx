@@ -306,7 +306,11 @@ class Main extends Controller {
 
 	@tpl('invite.mtt')
 	function doInvite(hash:String, userEmail:String, group:db.Group, ?user:db.User) {
-		if (haxe.crypto.Sha1.encode(App.config.KEY + userEmail) != hash) {
+		// same key as getInvitationKey() in camap-ts : an invitation is valid for one email and one group
+		if (haxe.crypto.Sha1.encode(App.config.KEY + "invitation-" + group.id + "-" + userEmail) != hash) {
+			throw Error("/", "Lien invalide");
+		}
+		if (user != null && user.email.toLowerCase() != userEmail.toLowerCase()) {
 			throw Error("/", "Lien invalide");
 		}
 
@@ -319,6 +323,7 @@ class Main extends Controller {
 			service.UserService.prepareLoginBoxOptions(view, group);
 			view.invitedUserEmail = userEmail;
 			view.invitedGroupId = group.id;
+			view.invitationKey = hash;
 		}
 	}
 
