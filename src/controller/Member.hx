@@ -92,6 +92,7 @@ class Member extends Controller
 		if (!app.user.isAdmin()){
 			if (!app.user.isAmapManager()) return;
 			if (member.isAdmin()) return;
+			if (!member.isMemberOf(app.user.getGroup())) return;
 			if ( db.UserGroup.manager.count($userId == member.id) > 1 ) return;			
 		}
 

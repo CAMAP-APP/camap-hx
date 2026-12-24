@@ -419,7 +419,7 @@ class SubscriptionAdmin extends controller.Controller {
 	 */
 	@tpl('form.mtt')
 	public function doInsertPayment(subscription:db.Subscription) {
-		if (!app.user.isContractManager())
+		if (!app.user.canManageContract(subscription.catalog))
 			throw Error("/", t._("Action forbidden"));
 		var t = sugoi.i18n.Locale.texts;
 

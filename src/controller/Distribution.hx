@@ -26,6 +26,12 @@ class Distribution extends Controller {
 			throw Error('/', t._('Forbidden action'));
 	}
 
+	function checkCanManageMultiDistrib(distrib:db.MultiDistrib) {
+		checkHasDistributionSectionAccess();
+		if (distrib.getGroup().id != app.user.getGroup().id)
+			throw Error('/distribution', t._('Forbidden action'));
+	}
+
 	@tpl('distribution/default.mtt')
 	function doDefault() {
 		checkHasDistributionSectionAccess();
@@ -477,6 +483,8 @@ class Distribution extends Controller {
 	**/
 	@tpl("form.mtt")
 	function doInviteFarmers(distrib:db.MultiDistrib) {
+		checkCanManageMultiDistrib(distrib);
+
 		var form = new sugoi.form.Form("invite");
 
 		var oldVendorNb = distrib.getVendors().length;
@@ -871,6 +879,8 @@ class Distribution extends Controller {
 	**/
 	@tpl("form.mtt")
 	function doVolunteerRoles(distrib:db.MultiDistrib) {
+		checkCanManageMultiDistrib(distrib);
+
 		var form = new sugoi.form.Form("volunteerroles");
 
 		var roles = [];
@@ -935,6 +945,8 @@ class Distribution extends Controller {
 	**/
 	@tpl("form.mtt")
 	function doVolunteers(distrib:db.MultiDistrib) {
+		checkCanManageMultiDistrib(distrib);
+
 		var form = new sugoi.form.Form("volunteers");
 
 		var volunteerRoles = distrib.getVolunteerRoles();

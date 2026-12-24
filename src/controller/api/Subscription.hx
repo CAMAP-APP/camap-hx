@@ -1,5 +1,6 @@
 package controller.api;
 
+import db.UserGroup;
 import haxe.Json;
 import service.OrderService;
 import service.SubscriptionService;
@@ -32,19 +33,19 @@ class Subscription extends Controller {
 			var user = db.User.manager.get(newSubData.userId, false);
 			var catalog = db.Catalog.manager.get(newSubData.catalogId, false);
 
-      var isAdmin = app.user.isAdmin();
-      var isGroupManager = app.user.isGroupManager();
-      var canManage = app.user.canManageContract(catalog);
+      var isManager = isOrdersManager(catalog);
       var isSelf = app.user.id == user.id;
 
-      if (!isAdmin && !canManage && !isSelf && !isGroupManager) {
+      if (!isManager && !isSelf) {
         throw new Error(403, "Vous ne disposez pas des droits (Gestionnaire de catalogue ou Administrateur) pour créer une souscription pour cet utilisateur");
       }
 
 			// Ajout Amaury blocage souscriptions sauvages
-			if (!catalog.hasOpenOrders() && !canManage && !isAdmin && !isGroupManager) {
+			if (!catalog.hasOpenOrders() && !isManager) {
 				throw new Error("Les souscriptions à ce catalogue sont fermées. Veuillez contacter le coordinateur du contrat.");
 			}
+
+			SubscriptionService.checkOrders(catalog, newSubData.initialOrders, isManager);
 
 			var ss = new SubscriptionService();
       ss.adminMode = true;
@@ -67,10 +68,15 @@ class Subscription extends Controller {
 				throw new Error(403, "Vous n'êtes pas autorisé à modifier la souscription de cet utilisateur.");
 			}
 			// Ajout Amaury blocage souscriptions sauvages
-			if (!sub.catalog.hasOpenOrders()
-				&& !app.user.canManageContract(sub.catalog) && !app.user.isAdmin() && !app.user.isGroupManager()) {
+			var isManager = isOrdersManager(sub.catalog);
+			if (!sub.catalog.hasOpenOrders() && !isManager) {
 				throw new Error("Les souscriptions à ce catalogue sont fermées. Veuillez contacter le coordinateur du contrat.");
 			}
+			// the recurring order of a constant orders contract is saved by doUpdateDefaultOrder()
+			if (sub.catalog.isConstantOrdersCatalog() && !isManager) {
+				throw new Error(403, "Les commandes de ce contrat ne peuvent pas être modifiées par distribution.");
+			}
+			SubscriptionService.checkOrders(sub.catalog, updateOrdersData.distributions, isManager);
 
 			var ss = new SubscriptionService();
       ss.adminMode = true;
@@ -91,7 +97,7 @@ class Subscription extends Controller {
 			}
 
 			var ss = new SubscriptionService();
-      if (app.user.isAdmin() || app.user.canManageContract(sub.catalog) || app.user.isGroupManager()) {
+      if (isOrdersManager(sub.catalog)) {
         ss.adminMode = true;
       }
 			try {
@@ -146,7 +152,37 @@ class Subscription extends Controller {
 		return ordersByDistrib;
 	}
 
+	/**
+		Catalog managers (super admin included) and managers of the group of the catalog
+	**/
+	private function isOrdersManager(catalog:db.Catalog):Bool {
+		if (app.user.canManageContract(catalog)) return true;
+		var userGroup = app.user.getUserGroup(catalog.group);
+		return userGroup != null && userGroup.hasRight(Right.GroupAdmin);
+	}
+
+	/**
+		Members of the subscription, catalog managers, group and members managers
+	**/
+	private function canReadSubscription(sub:db.Subscription):Bool {
+		if (app.user == null) return false;
+		if (app.user.id == sub.user.id) return true;
+		if (sub.user2 != null && app.user.id == sub.user2.id) return true;
+		if (app.user.canManageContract(sub.catalog)) return true;
+
+		var userGroup = app.user.getUserGroup(sub.catalog.group);
+		if (userGroup == null) return false;
+		return userGroup.hasRight(Right.GroupAdmin) || userGroup.hasRight(Right.Membership);
+	}
+
 	private function getSubscription(sub:db.Subscription) {
+		if (sub == null) {
+			throw new Error(404, "Souscription introuvable.");
+		}
+		if (!canReadSubscription(sub)) {
+			throw new Error(403, "Vous n'êtes pas autorisé à consulter cette souscription.");
+		}
+
 		var distributionsWithOrders = new Array<{id:Int, orders:Array<{id:Int, productId:Int, qty:Float}>}>();
 		for (d in SubscriptionService.getSubscriptionDistributions(sub, "allIncludingAbsences")) {
 			distributionsWithOrders.push({
