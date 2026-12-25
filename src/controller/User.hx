@@ -1,12 +1,10 @@
 package controller;
 
 import sugoi.form.elements.Html;
-import haxe.crypto.Md5;
 import sugoi.Web;
 import sugoi.form.Form;
 import sugoi.form.elements.Checkbox;
 import sugoi.form.elements.Input;
-import sugoi.form.elements.IntInput;
 import sugoi.form.elements.StringInput;
 import sugoi.form.validators.EmailValidator;
 import ufront.mail.*;
@@ -139,9 +137,8 @@ class User extends Controller {
 		pass2.password = true;
 		chpassform.addElement(pass2);
 
-		var uid = new IntInput("uid", "uid", u == null ? null : u.id);
-		uid.inputType = ITHidden;
-		chpassform.addElement(uid);
+		// la clé désigne le compte à modifier : elle est exigée à l'affichage comme à l'enregistrement
+		var isKeyValid = key != null && u != null && u.id == sugoi.db.Cache.get(key);
 
 		if (askmailform.isValid()) {
 			// STEP 2
@@ -159,8 +156,9 @@ class User extends Controller {
 				throw Error(url, t._("This E-mail is not linked to a known account"));
 
 			// create token
-			var token = haxe.crypto.Md5.encode("chp" + Std.random(1000000000));
-			sugoi.db.Cache.set(token, user.id, 60 * 60 * 24 * 30);
+			var token = service.LinkKeyService.generateToken();
+			// 24 heures, durée annoncée dans l'email
+			sugoi.db.Cache.set(token, user.id, 60 * 60 * 24);
 
 			var m = new sugoi.mail.Mail();
 			m.setSender(App.current.getTheme().email.senderEmail, App.current.getTheme().name);
@@ -175,7 +173,7 @@ class User extends Controller {
 			// check key and propose to change pass
 			step = 3;
 
-			if (u.id == sugoi.db.Cache.get(key)) {
+			if (isKeyValid) {
 				view.form = chpassform;
 			} else {
 				error = t._("Invalid request");
@@ -186,9 +184,10 @@ class User extends Controller {
 			// change pass
 			step = 4;
 
-			if (chpassform.getValueOf("pass1") == chpassform.getValueOf("pass2")) {
-				var uid = Std.parseInt(chpassform.getValueOf("uid"));
-				var user = db.User.manager.get(uid, true);
+			if (!isKeyValid) {
+				error = t._("Invalid request");
+			} else if (chpassform.getValueOf("pass1") == chpassform.getValueOf("pass2")) {
+				var user = db.User.manager.get(u.id, true);
 				var pass = chpassform.getValueOf("pass1");
 				user.setPass(pass);
 				// le hash bcrypt de l'ancien mot de passe ne doit plus être accepté :
@@ -287,13 +286,8 @@ class User extends Controller {
 	**/
 	@tpl('account/quit.mtt')
 	function doQuitGroup(group:db.Group, user:db.User, key:String) {
-		if (haxe.crypto.Sha1.encode(App.config.KEY + group.id + user.id) != key) {
-			// For legacy, key might still be using MD5
-			if (haxe.crypto.Md5.encode(App.config.KEY + group.id + user.id) == key) {
-				key = haxe.crypto.Sha1.encode(App.config.KEY + group.id + user.id);
-			} else {
-				throw Error("/", "Lien invalide");
-			}
+		if (service.LinkKeyService.getQuitGroupKey(group.id, user.id) != key) {
+			throw Error("/", "Lien invalide");
 		}
 		// chercher les catalogs actifs du groupe (y compris terminés depuis moins d'un mois)
 		// chercher les distributions de ces catalogues
@@ -332,7 +326,8 @@ class User extends Controller {
 			throw sugoi.ControllerAction.RedirectAction(Web.getURI() + "?__redirect=" + Web.getURI());
 		}
 
-		if (haxe.crypto.Sha1.encode(App.config.KEY + group.id) != key) {
+		if (service.LinkKeyService.getQuitGroupFromMessageKey(group.id) != key
+			&& service.LinkKeyService.getLegacyQuitGroupFromMessageKey(group.id) != key) {
 			throw Error("/", "Lien invalide");
 		}
 		// chercher les catalogs actifs du groupe (y compris terminés depuis moins d'un mois)
@@ -361,7 +356,7 @@ class User extends Controller {
 						"Vous ne pouvez pas quitter ce groupe car votre solde est négatif.\nVeuillez contacter un responsable du groupe pour plus d'information.");
 			}
 			view.userId = app.user.id;
-			view.controlKey = haxe.crypto.Sha1.encode(App.config.KEY + group.id + app.user.id);
+			view.controlKey = service.LinkKeyService.getQuitGroupKey(group.id, app.user.id);
 		}
 	}
 }

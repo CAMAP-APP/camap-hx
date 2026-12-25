@@ -59,7 +59,7 @@ class Account extends Controller
 	@tpl('account/editNotif.mtt')
 	function doEditNotif(user:db.User,key:String){
 
-		if (haxe.crypto.Sha1.encode(App.config.KEY+user.id) != key){
+		if (service.LinkKeyService.getNotificationsKey(user.id) != key){
 			throw Error("/","Lien invalide");
 		}
 
