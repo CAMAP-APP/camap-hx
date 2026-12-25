@@ -7,7 +7,6 @@ import db.Catalog;
 import db.UserOrder;
 import form.CamapDatePicker;
 import form.CamapDatePicker;
-import form.CamapForm;
 import service.CatalogService;
 import service.OrderService;
 import service.ProductService;
@@ -91,71 +90,17 @@ class ContractAdmin extends Controller {
 	}
 
 	/**
-	 * Edit a contract/catalog
+	 * Edit a contract/catalog (neo module : camap-ts catalogForm)
 	 */
-	@logged @tpl("form.mtt")
+	@logged @tpl("neo.mtt")
 	function doEdit(catalog:db.Catalog) {
 		view.category = 'contractadmin';
 		if (!app.user.isContractManager(catalog))
 			throw Error('/', t._("Forbidden action"));
 
-		view.title = 'Modifier le catalogue "${catalog.name}"';
-
-		var group = catalog.group;
-		var currentContact = catalog.contact;
-		var previousOrderStartDays = catalog.orderStartDaysBeforeDistrib;
-		var previousOrderEndHours = catalog.orderEndHoursBeforeDistrib;
-		var messages = new Array<String>();
-
-		var form = CatalogService.getForm(catalog);
-
-		app.event(EditContract(catalog, form));
-
-		if (form.checkToken()) {
-			form.toSpod(catalog);
-
-			try {
-				CatalogService.checkFormData(catalog, form);
-				catalog.update();
-
-				// Update future distribs start and end orders dates
-				var newOrderStartDays = catalog.orderStartDaysBeforeDistrib != previousOrderStartDays ? catalog.orderStartDaysBeforeDistrib : null;
-				var newOrderEndHours = catalog.orderEndHoursBeforeDistrib != previousOrderEndHours ? catalog.orderEndHoursBeforeDistrib : null;
-				var msg = CatalogService.updateFutureDistribsStartEndOrdersDates(catalog, newOrderStartDays, newOrderEndHours);
-				if (msg != null)
-					messages.push(msg);
-
-				// update rights
-				if (catalog.contact != null && (currentContact == null || catalog.contact.id != currentContact.id)) {
-					var ua = db.UserGroup.get(catalog.contact, catalog.group, true);
-					ua.giveRight(ContractAdmin(catalog.id));
-					ua.giveRight(Messages);
-					ua.giveRight(Membership);
-					ua.update();
-
-					// remove rights to old contact
-					if (currentContact != null) {
-						var x = db.UserGroup.get(currentContact, catalog.group, true);
-						if (x != null) {
-							x.removeRight(ContractAdmin(catalog.id));
-							x.update();
-						}
-					}
-				}
-			} catch (e:Error) {
-				throw Error('/contractAdmin/edit/' + catalog.id, e.message);
-			}
-
-			var text = "Catalogue mis à jour.";
-			if (messages.length > 0) {
-				text += "<br/>" + messages.join(". ");
-			}
-			throw Ok("/contractAdmin/view/" + catalog.id, text);
-		}
-
-		CamapForm.addRichText(form, 'textarea');
-
-		view.form = form;
+		view.containerId = "catalogForm";
+		view.module = "catalogForm";
+		view.args = {catalogId: catalog.id};
 	}
 
 	/**
@@ -743,9 +688,7 @@ class ContractAdmin extends Controller {
 						"productName": o.productName,
 						"price": view.formatNum(o.productPrice),
 						"quantity": view.formatNum(o.quantity),
-						"fees": view.formatNum(o.fees),
-						"total": view.formatNum(o.total),
-						"paid": o.paid
+						"total": view.formatNum(o.total)
 					});
 				}
 			}
@@ -754,7 +697,7 @@ class ContractAdmin extends Controller {
 				+ " - "
 				+ t._("Delivery ::contractName:: ", {contractName: catalog.name})
 				+ args.d.date.toString().substr(0, 10);
-			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name", "productName", "price", "quantity", "fees", "total", "paid"],
+			sugoi.tools.Csv.printCsvDataFromObjects(data, ["name", "productName", "price", "quantity", "total"],
 				exportName + " - " + t._("Per member"));
 		}
 	}
@@ -776,7 +719,8 @@ class ContractAdmin extends Controller {
 			d = args.d;
 		}
 
-		for (o in contract.getOrders(d)) {
+		var orders = contract.getOrders(d);
+		for (o in orders) {
 			o.lock();
 			o.productPrice = o.product.price;
 			if (contract.hasPercentageOnOrders()) {
@@ -784,6 +728,7 @@ class ContractAdmin extends Controller {
 			}
 			o.update();
 		}
+		SubscriptionService.updateTotalOperations(orders);
 		throw Ok("/contractAdmin/orders/" + contract.id + "?d=" + args.d.id, t._("Prices are now up to date."));
 	}
 
@@ -1023,6 +968,9 @@ class ContractAdmin extends Controller {
 	}
 
 	function doParticipate(md:db.MultiDistrib, contract:db.Catalog) {
+		if (!app.user.canManageContract(contract) || md.group.id != contract.group.id)
+			throw Error("/", t._("You do not have the authorization to manage this contract"));
+
 		var timeframe = '_from=${app.params.get("_from")}&_to=${app.params.get("_to")}';
 
 		try {

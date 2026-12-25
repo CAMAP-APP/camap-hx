@@ -152,7 +152,6 @@ class Distribution extends Controller {
 		var md = db.MultiDistrib.get(date, place);
 
 		view.place = place;
-		view.onTheSpotAllowedPaymentTypes = service.PaymentService.getOnTheSpotAllowedPaymentTypes(app.user.getGroup());
 
 		if (type == null) {
 			// display form
@@ -223,14 +222,12 @@ class Distribution extends Controller {
 						"vendorId": o.product.vendorId,
 						"price": view.formatNum(o.productPrice),
 						"quantity": o.quantity,
-						"fees": view.formatNum(o.fees),
-						"total": view.formatNum(o.total),
-						"paid": o.paid
+						"total": view.formatNum(o.total)
 					});
 				}
 
 				sugoi.tools.Csv.printCsvDataFromObjects(data, [
-					"userId", "userName", "productName", "ref", "catalogName", "catalogId", "vendorId", "price", "quantity", "fees", "total", "paid"
+					"userId", "userName", "productName", "ref", "catalogName", "catalogId", "vendorId", "price", "quantity", "total"
 				], "Export-commandes-" + date.toString().substr(0, 10) + "-CAMAP");
 				return;
 			}
@@ -1096,16 +1093,17 @@ class Distribution extends Controller {
 			if (pid == null || pid == 0 || product == null) {
 				throw Error(sugoi.Web.getURI(), t._("Please select a product"));
 			}
-			var count = 0;
+			var updatedOrders = new Array<db.UserOrder>();
 			for (order in distrib.getOrders(db.Catalog.TYPE_VARORDER)) {
 				if (product.id == order.product.id) {
 					// set qt to 0
 					service.OrderService.edit(order, 0);
 					service.PaymentService.onOrderConfirm([order]); // updates payments
-					count++;
+					updatedOrders.push(order);
 				}
 			}
-			throw Ok("/distribution/validate/" + distrib.id, t._("The undelivered product has been removed from ::n:: orders.", {n: count}));
+			service.SubscriptionService.updateTotalOperations(updatedOrders);
+			throw Ok("/distribution/validate/" + distrib.id, t._("The undelivered product has been removed from ::n:: orders.", {n: updatedOrders.length}));
 		}
 
 		view.form = form;
@@ -1139,7 +1137,7 @@ class Distribution extends Controller {
 			}
 			var price:Float = form.getValueOf("price");
 
-			var count = 0;
+			var updatedOrders = new Array<db.UserOrder>();
 			for (order in distrib.getOrders(db.Catalog.TYPE_VARORDER)) {
 				if (product.id == order.product.id) {
 					// change price
@@ -1148,9 +1146,10 @@ class Distribution extends Controller {
 					order.update();
 
 					service.PaymentService.onOrderConfirm([order]); // updates payments
-					count++;
+					updatedOrders.push(order);
 				}
 			}
+			service.SubscriptionService.updateTotalOperations(updatedOrders);
 			var productName = product.getName();
 			var priceStr = price + view.currency();
 			throw Ok("/distribution/validate/" + distrib.id,

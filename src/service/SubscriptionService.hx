@@ -1142,6 +1142,21 @@ class SubscriptionService {
 		return totalOperation;
 	}
 
+	/**
+		Update the total operation (and the member balance) of the subscriptions of these orders.
+		To call after changing the quantity or the price of existing orders.
+	**/
+	public static function updateTotalOperations(orders:Array<db.UserOrder>):Void {
+		var updatedSubscriptionIds = new Array<Int>();
+		for (order in orders) {
+			var subscription = order.subscription;
+			if (subscription == null || updatedSubscriptionIds.has(subscription.id))
+				continue;
+			updatedSubscriptionIds.push(subscription.id);
+			createOrUpdateTotalOperation(subscription);
+		}
+	}
+
 	// public static function updateCatalogSubscriptionsOperation( catalog : db.Catalog ) {
 	// 	for ( subscription in SubscriptionService.getCatalogSubscriptions(catalog) ) {
 	// 		createOrUpdateTotalOperation( subscription );

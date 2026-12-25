@@ -56,7 +56,7 @@
 				::if orders[i-1]==null || m.userName != orders[i-1].userName || m.userName2 != orders[i-1].userName2::
 					
 					<tr class="name">
-						<td colspan="8">
+						<td colspan="6">
 							<span  style="font-size:1.3em;">
 								::set basket = getBasket(m.basketId)::							
 								<span ::cond basket!=null::>N°::basket.num:: - </span>	
@@ -88,8 +88,6 @@
 						<th>::_("Ref")::</th>
 						<th>::_("Product")::</th>
 						<th>::_("U.P.")::</th>
-						<th>::_("Sub-total")::</th>
-						<th>::_("Fees")::</th>
 						<th>::_("Total")::</th>
 						<th>::_("Signature")::</th>
 					</tr>
@@ -114,15 +112,6 @@
 						::formatNum(m.productPrice)::&nbsp;::currency()::
 					</td>
 					<td>
-						::formatNum(m.subTotal)::&nbsp;::currency()::
-					</td>
-					<td>
-						<!-- frais -->
-						::if m.percentageValue!=null::
-							::formatNum(m.fees)::&nbsp;::currency()::
-						::end::
-					</td>
-					<td>
 						<!-- total -->
 						::formatNum(m.total)::&nbsp;::currency()::
 						::set total = total + m.total::
@@ -136,7 +125,7 @@
 				::if (orders[i+1]==null || m.userName != orders[i+1].userName || m.userName2 != orders[i+1].userName2) ::
 					::if subtotal!=0:: 
 					<tr>	
-						<td colspan="5"></td>
+						<td colspan="3"></td>
 						<td class="total text-right">::_("TOTAL")::</td>
 						<td class="total">::formatNum(subtotal)::&nbsp;::currency()::</td>					
 						<td></td>
@@ -150,7 +139,7 @@
 			<tr style="font-size:1.3em;">					
 				<td class="text-right">::_("Total order:"):: </td>
 				<td>::formatNum(total)::&nbsp;::currency()::</td>					
-				<td colspan="6"></td>
+				<td colspan="4"></td>
 			</tr>
 		</table>
 		

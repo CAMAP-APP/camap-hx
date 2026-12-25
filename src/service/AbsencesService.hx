@@ -191,6 +191,9 @@ class AbsencesService {
 					}
 				}
 			}
+
+			// orders have been removed or created
+			SubscriptionService.createOrUpdateTotalOperation( subscription );
 		}
 
 	}

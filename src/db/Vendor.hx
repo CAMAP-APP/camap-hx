@@ -225,6 +225,14 @@ class Vendor extends Object {
 		return true;
 	}
 
+	/**
+	 * L'email d'une fiche sans propriétaire permet de la revendiquer :
+	 * seul un super admin peut le changer (même règle que camap-ts).
+	 */
+	public function canEditEmail(user:db.User):Bool {
+		return user.isAdmin() || (this.user != null && this.user.id == user.id);
+	}
+
 	public function getDisabledReasonIndex():Null<Int> {
 		return this.disabled == null ? null : Type.enumIndex(this.disabled);
 	}

@@ -9,7 +9,6 @@ class OnTheSpotPayment extends payment.PaymentType
 {
 	
 	public static var TYPE(default, never) = "onthespot";
-	public var allowedPaymentTypes : Array<payment.PaymentType>;
 
 	public function new() 
 	{
@@ -19,7 +18,6 @@ class OnTheSpotPayment extends payment.PaymentType
 		this.icon = '<i class="icon icon-euro" aria-hidden="true"></i>';
 		this.name = t._("On the spot payment");
 		this.link = "/transaction/onthespot";
-		this.allowedPaymentTypes = [];
 	}
 
 	//get payment types wich are "on the spot"

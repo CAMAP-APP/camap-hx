@@ -3,21 +3,9 @@ import Common;
 import db.Catalog;
 import db.MultiDistrib;
 import db.UserOrder;
-import db.VolunteerRole;
-import form.CamapDatePicker;
-import form.CamapForm;
-import service.CatalogService;
 import service.OrderService;
-import service.SubscriptionService;
-import service.VendorService;
 import sugoi.Web;
-import sugoi.form.Form;
-import sugoi.form.elements.Checkbox;
-import sugoi.form.elements.Input;
-import sugoi.form.elements.IntInput;
-import sugoi.form.elements.Selectbox;
 import tink.core.Error;
-import tools.DateTool;
 
 class Contract extends Controller
 {
@@ -35,150 +23,59 @@ class Contract extends Controller
 	}
 
 	/**
-		1- define the vendor
+		1- define the vendor (neo module : camap-ts vendorSearch)
 	**/
-	@logged @tpl("form.mtt")
+	@logged @tpl("neo.mtt")
 	function doDefineVendor(?type=1){
 		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
-		
-		view.title = "Chercher un producteur";
-		view.text = t._("Before creating a record for the vendor you want to work with, let's search our database to check if he's not already referenced.");
 
-		var f = new sugoi.form.Form("defVendor");
-		f.addElement(new sugoi.form.elements.StringInput("name",t._("Vendor or farm name"),null,false));
-		var place = app.getCurrentGroup().getMainPlace();
-		if(place!=null){
-			f.addElement(new sugoi.form.elements.Checkbox('geoloc','A proximité de "${place.name}" ',true,false));
-		}
-
-		//profession
-		f.addElement(new sugoi.form.elements.IntSelect('profession',t._("Profession"),sugoi.form.ListData.fromSpod(service.VendorService.getVendorProfessions()),null,false));
-
-		if(f.isValid()){
-
-			if(f.getValueOf('name')==null && (f.getElement("geoloc")==null || f.getValueOf("geoloc")==false) && f.getValueOf("profession")==null){
-				throw Error('/contract/defineVendor/','Vous devez au moins rechercher par nom ou par profession');
-			}
-			
-			//look for identical names
-			var vendors = service.VendorService.findVendors( {
-				name:f.getValueOf('name'),
-				email:null/*f.getValueOf('email')*/,
-				geoloc : f.getElement("geoloc")==null ? false : f.getValueOf("geoloc"),
-				profession:f.getValueOf("profession"),
-				fromLng: if(place!=null) place.lng else null, 
-				fromLat: if(place!=null) place.lat else null,
-				
-			});
-
-			app.setTemplate('contractadmin/defineVendor.mtt');
-			view.vendors = vendors;
-			// view.email = f.getValueOf('email');
-			view.name = f.getValueOf('name');
-		}
-		
-		view.form = f;
+		view.containerId = "vendorSearch";
+		view.module = "vendorSearch";
+		view.args = { groupId: app.user.getGroup().id };
 	}
 
 	/**
-	  2- create vendor
+		2- create vendor (neo module : camap-ts vendorCreate)
+		Le nom cherché est lu dans l'url (?name=) par le module.
 	**/
-	@logged @tpl("form.mtt")
+	@logged @tpl("neo.mtt")
 	public function doInsertVendor(?name:String) {
-		var form = VendorService.getForm(new db.Vendor());
+		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
 
-		var gdprHtml = '<div class="well" style="margin-top:20px; font-size:0.9em;">'
-			+ '<p>En enregistrant ce compte, vous vous engagez à informer le producteur que ses données (nom, prénom, email, téléphone, SIRET, description de son activité et données commerciales) sont enregistrées dans CAMAP et gérées par votre AMAP.</p>'
-			+ '<p>Le producteur dispose d\'un droit d\'accès, de rectification, d\'effacement, de limitation, de portabilité et d\'opposition sur ses données (art. 15 à 21 RGPD). Il peut les exercer en vous contactant ou à l\'adresse <a href="mailto:support@amap44.org">support@amap44.org</a>.</p>'
-			+ '<p>Sa page de présentation (photos, textes, catalogue) est visible publiquement.</p>'
-			+ '<p><a href="https://wiki.amap44.org/fr/LEGAL/RGPD" target="_blank">En savoir plus : Notice d\'information RGPD</a></p>'
-			+ '<div class="checkbox" style="margin-top:10px;">'
-			+ '<label><input type="checkbox" name="gdprConsent" required> <strong>J\'ai informé le producteur de ses droits</strong></label>'
-			+ '</div>'
-			+ '</div>';
-		form.addElement(new form.RawHtml("gdprDisclaimer", gdprHtml));
-
-		if (form.isValid()) {
-			try{
-				var vendor = VendorService.create(form.getDatasAsObject());
-				throw Ok('/contract/insertChoose/'+vendor.id, t._("This supplier has been saved"));
-			}catch(e:Error){
-				// pas de redirection : le formulaire réaffiché garde la saisie
-				app.session.addMessage(e.message, true);
-			}
-		}else if (!form.isSubmitted()){
-			form.getElement("name").value = name;
-		}
-
-		view.title = t._("Key-in a new vendor");
-		view.form = form;
+		view.containerId = "vendorCreate";
+		view.module = "vendorCreate";
+		view.args = { groupId: app.user.getGroup().id };
 	}
 
 	/**
-		3- Select CSA Variable / CSA Constant Contract
+		3- Select CSA Variable / CSA Constant Contract (neo module : camap-ts catalogTypeChoice)
 	**/
-	@tpl("contract/insertChoose.mtt")
+	@logged @tpl("neo.mtt")
 	function doInsertChoose(vendor:db.Vendor) {
+		checkCanCreateCatalog(vendor);
 
-		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
-		if (vendor.isDisabled()) {
-			throw Error("/contract/defineVendor/","Ce producteur est désactivé. Raison : " + vendor.getDisabledReason() );
-		}
-
-		view.vendor = vendor;
-		
+		view.containerId = "catalogTypeChoice";
+		view.module = "catalogTypeChoice";
+		view.args = {vendorId: vendor.id};
 	}
-	
+
 	/**
-	 * 4 - create the contract
-	 */
-	@logged @tpl("contract/insert.mtt")
-	function doInsert( vendor : db.Vendor, ?type = 1 ) {
+		4 - create the contract (neo module : camap-ts catalogCreate)
+	**/
+	@logged @tpl("neo.mtt")
+	function doInsert(vendor:db.Vendor, ?type = 1) {
+		checkCanCreateCatalog(vendor);
 
-		if (!app.user.canManageAllContracts()) throw Error('/', t._("Forbidden action"));
-		
-		view.title = if (type==1){
-			"Créer un contrat AMAP variable";
-		}else{
-			"Créer un contrat AMAP classique";
-		}		
-		var catalog = new db.Catalog();
-		catalog.type = type;
-		catalog.group = app.user.getGroup();
-		catalog.vendor = vendor;
+		view.containerId = "catalogCreate";
+		view.module = "catalogCreate";
+		view.args = {groupId: app.user.getGroup().id, vendorId: vendor.id, type: type};
+	}
 
-		var form = CatalogService.getForm(catalog);
-		
-		if ( form.checkToken() ) {
-
-			form.toSpod( catalog );
-			
-			try {
-				CatalogService.checkFormData(catalog,form);			
-				catalog.insert();
-
-				//Let's add the Volunteer Roles for the number of volunteers needed
-				service.VolunteerService.createRoleForContract( catalog, form.getValueOf("distributorNum") );
-				
-				//rights
-				if( vendor.user != null ) {
-					db.UserGroup.getOrCreate( vendor.user, app.user.getGroup() );
-				}
-				if ( catalog.contact != null ) {
-					var ua = db.UserGroup.get( catalog.contact, app.user.getGroup(), true );
-					ua.giveRight(ContractAdmin( catalog.id ));
-					ua.giveRight(Messages);
-					ua.giveRight(Membership);
-					ua.update();
-				}
-			} catch ( e : Error ) {
-				throw Error( '/contract/insert/' + vendor.id, e.message );
-			}
-			
-			throw Ok( "/contractAdmin/view/" + catalog.id, t._("New catalog created") );
-		}
-		
-		view.form = form;
+	function checkCanCreateCatalog(vendor:db.Vendor):Void {
+		if (!app.user.canManageAllContracts())
+			throw Error('/', t._("Forbidden action"));
+		if (vendor.isDisabled())
+			throw Error("/contract/defineVendor/", "Ce producteur est désactivé. Raison : " + vendor.getDisabledReason());
 	}
 
 	/**
@@ -243,6 +140,8 @@ class Contract extends Controller
 			orderOp.amount = -newTotal;
 			orderOp.update();
 			
+			service.SubscriptionService.updateTotalOperations(orders_out);
+
 			app.event(MakeOrder(orders_out));
 				
 			throw Ok("/history", t._("Your order has been updated"));

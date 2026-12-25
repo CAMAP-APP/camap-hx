@@ -21,7 +21,6 @@
 		<th>::_("Qty")::</th>
 		<th>::_("Product")::</th>
 		<th>::_("U.P.")::</th>
-		<th>::_("Fees")::</th>
 		<th>::_("Total")::</th>
 		
 		<th>::_("Signature")::</th>		
@@ -113,11 +112,6 @@
 						::formatNum(m.productPrice)::&nbsp;::currency()::
 					</td>
 					<td>
-						::if m.fees!=null::
-							::formatNum(m.fees)::&nbsp;::currency()::
-						::end::
-					</td>
-					<td>
 						::formatNum(m.total)::&nbsp;::currency()::
 						::set total = total + m.total::
 					</td>
@@ -133,7 +127,7 @@
 				::if next==null || next.userName!=name || next.userName2!=name2::
 				<tr>
 						<td class="total">::formatNum(productNum)::</td>
-						<td class="total" colspan="2"></td>
+						<td class="total"></td>
 						<td class="total">::_("TOTAL")::</td>
 						<td class="total">::formatNum(total)::&nbsp;::currency()::</td>
 						<td></td>

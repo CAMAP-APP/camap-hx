@@ -29,7 +29,6 @@
 					<th>::_("Qty")::</th>
 					<th>::_("Product")::</th>
 					<th>::_("U.P.")::</th>
-					<th>::_("Fees")::</th>
 					<th>::_("Total")::</th>
 					<th>::_("Signature")::</th>
 				</tr>
@@ -91,11 +90,6 @@
 						::formatNum(m.productPrice)::&nbsp;::currency()::
 					</td>
 					<td>
-						::if m.fees!=null::
-							::formatNum(m.fees)::&nbsp;::currency()::
-						::end::
-					</td>
-					<td>
 						::formatNum(m.total)::&nbsp;::currency()::
 						::set total = total + m.total::
 					</td>
@@ -110,7 +104,7 @@
 						<td></td>
 						<td></td>
 						<td class="total">::formatNum(productNum)::</td>
-						<td class="total" colspan="2"></td>
+						<td class="total"></td>
 						<td class="total">::_("TOTAL")::</td>
 						<td class="total">::formatNum(total)::&nbsp;::currency()::</td>
 						<td></td>
@@ -124,7 +118,7 @@
 						::set ua = u.getUserGroup(user.getGroup())::
 						::set balance = ua.balance::
 						<th>::_("Balance of the member:"):: ::ua.balance:: ::currency()::</th>
-						<td colspan="6">							
+						<td colspan="5">							
 							::set pending = 0::
 							
 							<table style="width:100%;border:1px solid #CCC;">

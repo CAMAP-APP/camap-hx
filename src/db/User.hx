@@ -594,7 +594,7 @@ class User extends Object {
 	**/
 	public function getQuitGroupLink(group:db.Group){
 		var protocol = App.config.DEBUG ? "http://" : "https://";
-		return protocol+App.config.HOST+"/user/quitGroup/"+group.id+"/"+this.id+"/"+haxe.crypto.Sha1.encode(App.config.KEY+group.id+this.id);
+		return protocol+App.config.HOST+"/user/quitGroup/"+group.id+"/"+this.id+"/"+service.LinkKeyService.getQuitGroupKey(group.id, this.id);
 	}
 
 	/**
@@ -602,7 +602,7 @@ class User extends Object {
 	**/
 	public function getEditNotificationsLink(group:db.Group){
 		var protocol = App.config.DEBUG ? "http://" : "https://";
-		return protocol+App.config.HOST+"/account/editNotif/"+this.id+"/"+haxe.crypto.Sha1.encode(App.config.KEY+this.id);
+		return protocol+App.config.HOST+"/account/editNotif/"+this.id+"/"+service.LinkKeyService.getNotificationsKey(this.id);
 	}
 	
 	public function infos():UserInfo{
