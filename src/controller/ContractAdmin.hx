@@ -968,6 +968,9 @@ class ContractAdmin extends Controller {
 	}
 
 	function doParticipate(md:db.MultiDistrib, contract:db.Catalog) {
+		if (!app.user.canManageContract(contract) || md.group.id != contract.group.id)
+			throw Error("/", t._("You do not have the authorization to manage this contract"));
+
 		var timeframe = '_from=${app.params.get("_from")}&_to=${app.params.get("_to")}';
 
 		try {
