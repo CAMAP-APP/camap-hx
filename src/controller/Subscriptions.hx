@@ -18,14 +18,17 @@ class Subscriptions extends controller.Controller
 
     /**
 	 * Create or update my CSA subscription 
+	 * @param subscription to choose between my own subscription and one where I am the second member
 	 */
 	 @tpl("contract/order.mtt")
-     function doContract( catalog : db.Catalog ) {
+     function doContract( catalog : db.Catalog, ?subscription : db.Subscription ) {
          view.catalog = catalog;
          view.userId = app.user.id;
 		 view.forceTitleMobile = catalog.name;
  
-         var sub = SubscriptionService.getCurrentOrComingSubscription(app.user,catalog);
+         var isMine = subscription != null && subscription.catalog.id == catalog.id
+             && (subscription.user.id == app.user.id || (subscription.user2 != null && subscription.user2.id == app.user.id));
+         var sub = isMine ? subscription : SubscriptionService.getCurrentOrComingSubscription(app.user,catalog);
          view.subscriptionId = sub==null ? null : sub.id;
      }
 

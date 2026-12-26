@@ -223,6 +223,8 @@ class Subscription extends Controller {
 
 		// the page shows the part of the user when the members share the payments
 		var share = sub.getShareFor(app.user);
+		// the second member can only read the subscription
+		var canEdit = app.user.id == sub.user.id || isOrdersManager(sub.catalog);
 
 		json({
 			id: sub.id,
@@ -239,7 +241,8 @@ class Subscription extends Controller {
 			absentDistribIds: sub.getAbsentDistribIds(),
 			defaultOrder: sub.getDefaultOrders(),
 			minSubscriptionOrder: minSubscriptionOrder,
-			canMemberEditConstOrders: SubscriptionService.canMemberEditConstOrders(sub)
+			canEdit: canEdit,
+			canMemberEditConstOrders: canEdit && SubscriptionService.canMemberEditConstOrders(sub)
 		});
 	}
 }

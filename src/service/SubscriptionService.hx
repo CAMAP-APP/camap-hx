@@ -174,10 +174,16 @@ class SubscriptionService {
 		return openDistribs;
 	}
 
+	/**
+		Get the subscription of a user, or else the alternated one where they are the second member
+	**/
 	public static function getCurrentOrComingSubscription(user:db.User, catalog:db.Catalog):db.Subscription {
 		var comingOpenDistrib = getComingOpenDistrib(catalog);
 		var fromDate = comingOpenDistrib != null ? comingOpenDistrib.date : Date.now();
-		return db.Subscription.manager.select($user == user && $catalog == catalog && $endDate >= fromDate, false);
+		var subscription = db.Subscription.manager.select($user == user && $catalog == catalog && $endDate >= fromDate, false);
+		if (subscription != null)
+			return subscription;
+		return db.Subscription.manager.select($user2 == user && $catalog == catalog && $endDate >= fromDate, false);
 	}
 
 	public static function getUserCatalogSubscriptions(user:db.User, catalog:db.Catalog):Array<db.Subscription> {

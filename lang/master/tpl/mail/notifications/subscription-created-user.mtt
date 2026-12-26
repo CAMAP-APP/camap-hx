@@ -1,11 +1,10 @@
 <p>
     <b>::if isSecondMember::
         ::subscription._user.getName():: alterne ses paniers avec vous pour le contrat
-        <a href="https://::HOST::/history">::catalog.name::</a> auprès de
         ::else::
         Vous venez de souscrire au contrat
-        <a href="https://::HOST:://subscriptions/contract/::subscription.catalog.id::">::catalog.name::</a> auprès de
         ::end::
+        <a href="https://::HOST:://subscriptions/contract/::subscription.catalog.id::">::catalog.name::</a> auprès de
         <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>
         ::if isVarWithMin::
         pour un montant total de ::subscription.getTotalPrice()::€ sur la durée du contrat. Vous pouvez changer vos
