@@ -90,20 +90,21 @@ class History extends Controller
 		view.member = sub.user;
 	}
 	
+	/**
+		Payments of a subscription (neo module : camap-ts subscriptionPayments)
+	**/
 	@logged
-	@tpl("history/subscriptionpayments.mtt")
+	@tpl("neo.mtt")
 	function doSubscriptionPayments( subscription : db.Subscription ) {
 		checkSubscriptionAccess(subscription);
 		
 		var ug = db.UserGroup.get(app.user, app.user.getGroup());
 		if (ug == null) throw Error("/", t._("You are not a member of this group"));
 
-		var user = subscription.user;
-		view.subscriptionTotal = service.SubscriptionService.createOrUpdateTotalOperation( subscription );		
-		view.payments = db.Operation.manager.search( $subscription == subscription && $type == OperationType.Payment, { orderBy : -date }, false );
-		view.member = user;
-		view.subscription = subscription;
-		
+		service.SubscriptionService.createOrUpdateTotalOperation( subscription );
+		view.containerId = "subscriptionPayments";
+		view.module = "subscriptionPayments";
+		view.args = {subscriptionId: subscription.id};
 	}
 	
 }

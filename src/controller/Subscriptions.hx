@@ -79,6 +79,8 @@ class Subscriptions extends controller.Controller
 
 			//update ops
 			for ( op in SubscriptionService.getOperations(sub,true)){
+				// the other member keeps the operations of their share
+				if (sub.splitPayments && op.user.id != previousUser.id) continue;
 				op.user = sub.user;
 				op.update();
 			}

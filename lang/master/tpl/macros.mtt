@@ -146,7 +146,7 @@ document.addEventListener("DOMContentLoaded", function(event) {
 	</macro>
 
 	<macro name="subscriptionBalance(sub)">
-        ::set balance = sub.getBalance()::
+        ::set balance = sub.getShareFor(user).balance::
 		::if balance < 0::
 			::set color = "redColor"::
 		::else::

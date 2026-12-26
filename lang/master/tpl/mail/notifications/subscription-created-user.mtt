@@ -1,6 +1,11 @@
 <p>
-    <b>Vous venez de souscrire au contrat
+    <b>::if isSecondMember::
+        ::subscription._user.getName():: alterne ses paniers avec vous pour le contrat
+        <a href="https://::HOST::/history">::catalog.name::</a> auprès de
+        ::else::
+        Vous venez de souscrire au contrat
         <a href="https://::HOST:://subscriptions/contract/::subscription.catalog.id::">::catalog.name::</a> auprès de
+        ::end::
         <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>
         ::if isVarWithMin::
         pour un montant total de ::subscription.getTotalPrice()::€ sur la durée du contrat. Vous pouvez changer vos
@@ -22,7 +27,11 @@
     ::end::
     ::if isConst || isVarWithDefault::
     ::if isConst::
+    ::if shares.length > 1::
+    À chaque distribution, l'un de vous deux recevra, selon son tour, les produits suivants :
+    ::else::
     Vous recevrez à chaque distribution les produits suivants :
+    ::end::
     ::elseif isVarWithDefault::
     Votre commande par défaut est :
     ::end::
@@ -39,7 +48,7 @@ C'est un contrat AMAP variable, votre commande est donc modifiable date par date
 
 ::if absentDistribs::
 <p>
-    Vous avez choisi d'être absent(e) aux dates suivantes ::absentDistribs::.<br />
+    ::if isSecondMember::Absences prévues aux dates suivantes : ::else::Vous avez choisi d'être absent(e) aux dates suivantes ::end::::absentDistribs::.<br />
     Ces dates sont modifiables avant la date de clôture de chaque distribution.
 </p>
 ::end::
@@ -47,6 +56,14 @@ C'est un contrat AMAP variable, votre commande est donc modifiable date par date
 ::if isConst::
 <p>Si un contrat papier est associé à votre souscription, pensez à le compléter et à remettre le(s) chèque(s) pour un
     total de ::subscription.getTotalPrice()::€.</p>
+::if shares.length > 1::
+<p>Vous alternez vos paniers : chacun paie les paniers qui lui reviennent, soit sur ce total :</p>
+<ul>
+    ::foreach share shares::
+    <li>::share.user.getName():: : ::share.ordersTotal::€</li>
+    ::end::
+</ul>
+::end::
 ::else::
 ::if isVarWithDefault::
 <p>
