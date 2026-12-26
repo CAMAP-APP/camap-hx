@@ -48,6 +48,11 @@
 					::_("Payments details")::
 				</a>
 			</span>
+
+			$$neoModule(member-unsettled-subscriptions-neo-container, memberUnsettledSubscriptions, {
+				groupId: ::userGroup._group.id::,
+				userId: ::member.id::
+			})
 		
 	</div>
 		
