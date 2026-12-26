@@ -95,14 +95,6 @@ class SubscriptionService {
 	}
 
 	/**
-		Get user subscriptions in active catalogs
-	**/
-	public static function getSubscriptionsForActiveContracts(user:db.User, group:db.Group):Array<db.Subscription> {
-		var catalogIds = group.getActiveContracts(true).map(c -> return c.id);
-		return db.Subscription.manager.search(($user == user || $user2 == user) && ($catalogId in catalogIds), false).array();
-	}
-
-	/**
 		Get user active subscriptions in active catalogs
 	**/
 	public static function getActiveSubscriptions(user:db.User, group:db.Group):Array<db.Subscription> {
@@ -125,26 +117,6 @@ class SubscriptionService {
 			}
 		}
 		return vendorNotClosedSubscriptions;
-	}
-
-	/**
-		Get user active subscriptions, ordered by catalogs.
-		This includes the subscriptions as a secondary user.
-	**/
-	public static function getActiveSubscriptionsByCatalog(user:db.User, group:db.Group):Map<db.Catalog, Array<db.Subscription>> {
-		if (user == null || user.id == null)
-			throw new Error('Le membre que vous cherchez n\'existe pas');
-
-		var memberSubscriptions = getSubscriptionsForActiveContracts(user, group);
-		var subscriptionsByCatalog = new Map<Catalog, Array<Subscription>>();
-		for (subscription in memberSubscriptions) {
-			if (subscriptionsByCatalog[subscription.catalog] == null) {
-				subscriptionsByCatalog[subscription.catalog] = [];
-			}
-			subscriptionsByCatalog[subscription.catalog].push(subscription);
-		}
-
-		return subscriptionsByCatalog;
 	}
 
 	/**

@@ -120,61 +120,10 @@
 		Contrats
 	</h3>
 
-		<!-- SUBSCRIPTIONS FOR CSA MODE -->
-		::foreach i loopList(0, 2)::	
-			<!--
-			<h4>
-				::if i == 0::
-					<br/>
-					<i class="icon icon-basket"></i> Contrats AMAP variables
-				::else::
-					<hr/>
-					<br/>
-					<i class="icon icon-refresh"></i> Contrats AMAP classiques
-				::end::
-			</h4>-->
-
-			::foreach catalog subscriptionsByCatalog.keys()::
-				::if ( i == 0 && catalog.isVariableOrdersCatalog() ) || ( i == 1 && catalog.isConstantOrdersCatalog() )::
-					::set subscriptionsFound = true::
-
-					::set subscriptions = subscriptionsByCatalog.get(catalog)::
-					::foreach subscription subscriptions::
-						<div class="panel panel-default">
-							<div class="panel-heading">
-								<h3 class="panel-title">
-									::if catalog.isVariableOrdersCatalog()::
-									<i class="icon icon-basket"></i>
-									::else::
-									<i class="icon icon-refresh"></i>
-									::end::
-
-									::catalog.name:: - ::catalog._vendor.name::
-								</h3>
-							</div>
-							<div class="panel-body">
-								<div id="csa-catalog-subscription-neo-container-::subscription.id::"></div>
-								<script>
-									document.addEventListener("DOMContentLoaded", function(event) {
-										neo.createNeoModule("csa-catalog-subscription-neo-container-::subscription.id::", "csaCatalogSubscription", {
-											catalogId: ::catalog.id::,
-											subscriptionId: ::subscription.id::
-										});
-									});
-								</script>
-							</div>
-						</div>
-					::end::
-				::end::
-			::end::
-			
-		::end::
-
-		::if count(subscriptionsByCatalog) == 0::
-		<div class="article">
-			<div class="text-center" style="margin-top:40px;margin-bottom:40px;">Aucune souscription à un contrat</div>
-		</div>				
-		::end::
+	$$neoModule(member-contracts-neo-container, memberContracts, {
+		groupId: ::userGroup._group.id::,
+		userId: ::member.id::
+	})
 		
 </div>
 
