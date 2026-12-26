@@ -95,14 +95,6 @@ class SubscriptionService {
 	}
 
 	/**
-		Get user subscriptions in active catalogs
-	**/
-	public static function getSubscriptionsForActiveContracts(user:db.User, group:db.Group):Array<db.Subscription> {
-		var catalogIds = group.getActiveContracts(true).map(c -> return c.id);
-		return db.Subscription.manager.search(($user == user || $user2 == user) && ($catalogId in catalogIds), false).array();
-	}
-
-	/**
 		Get user active subscriptions in active catalogs
 	**/
 	public static function getActiveSubscriptions(user:db.User, group:db.Group):Array<db.Subscription> {
@@ -113,10 +105,11 @@ class SubscriptionService {
 	}
 
 	/**
-		Get user not closed subscriptions for a given vendor
+		Get the other not closed subscriptions that a member pays, for the same vendor
 	**/
-	public static function getUserVendorNotClosedSubscriptions(subscription:db.Subscription):Array<db.Subscription> {
-		var notClosedSubscriptions = db.Subscription.manager.search($user == subscription.user && $endDate >= Date.now(), false).array();
+	public static function getUserVendorNotClosedSubscriptions(subscription:db.Subscription, member:db.User):Array<db.Subscription> {
+		var notClosedSubscriptions = db.Subscription.manager.search(($user == member || ($user2 == member && $splitPayments == true))
+			&& $endDate >= Date.now(), false).array();
 		var vendorNotClosedSubscriptions = new Array<db.Subscription>();
 		for (sub in notClosedSubscriptions) {
 			if (sub.id != subscription.id && sub.catalog.vendor.id == subscription.catalog.vendor.id) {
@@ -124,26 +117,6 @@ class SubscriptionService {
 			}
 		}
 		return vendorNotClosedSubscriptions;
-	}
-
-	/**
-		Get user active subscriptions, ordered by catalogs.
-		This includes the subscriptions as a secondary user.
-	**/
-	public static function getActiveSubscriptionsByCatalog(user:db.User, group:db.Group):Map<db.Catalog, Array<db.Subscription>> {
-		if (user == null || user.id == null)
-			throw new Error('Le membre que vous cherchez n\'existe pas');
-
-		var memberSubscriptions = getSubscriptionsForActiveContracts(user, group);
-		var subscriptionsByCatalog = new Map<Catalog, Array<Subscription>>();
-		for (subscription in memberSubscriptions) {
-			if (subscriptionsByCatalog[subscription.catalog] == null) {
-				subscriptionsByCatalog[subscription.catalog] = [];
-			}
-			subscriptionsByCatalog[subscription.catalog].push(subscription);
-		}
-
-		return subscriptionsByCatalog;
 	}
 
 	/**
@@ -173,10 +146,16 @@ class SubscriptionService {
 		return openDistribs;
 	}
 
+	/**
+		Get the subscription of a user, or else the alternated one where they are the second member
+	**/
 	public static function getCurrentOrComingSubscription(user:db.User, catalog:db.Catalog):db.Subscription {
 		var comingOpenDistrib = getComingOpenDistrib(catalog);
 		var fromDate = comingOpenDistrib != null ? comingOpenDistrib.date : Date.now();
-		return db.Subscription.manager.select($user == user && $catalog == catalog && $endDate >= fromDate, false);
+		var subscription = db.Subscription.manager.select($user == user && $catalog == catalog && $endDate >= fromDate, false);
+		if (subscription != null)
+			return subscription;
+		return db.Subscription.manager.select($user2 == user && $catalog == catalog && $endDate >= fromDate, false);
 	}
 
 	public static function getUserCatalogSubscriptions(user:db.User, catalog:db.Catalog):Array<db.Subscription> {
@@ -663,6 +642,7 @@ class SubscriptionService {
 		var subscription = new db.Subscription();
 		subscription.user = user;
 		subscription.catalog = catalog;
+		subscription.splitPayments = true;
 		subscription.startDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0);
 		subscription.endDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate(), 23, 59, 59);
 
@@ -704,16 +684,20 @@ class SubscriptionService {
 
 	function sendSubscriptionCreatedEmails(subscription:db.Subscription) {
 		var catalog = subscription.catalog;
+		// one share per member if they alternate the baskets
+		var shares = subscription.getShares();
 		var defaultOrder = subscription.getDefaultOrders().map(o -> return {
 			quantity: o.quantity,
 			product: db.Product.manager.get(o.productId, false)
 		}).filter(o -> o.quantity > 0);
 		var abss = subscription.getAbsentDistribs();
 		var absentDistribs = abss.length > 0 ? abss.map(d -> return Formatting.dDate(d.date)).join(", ") : null;
-		var html = App.current.processTemplate("mail/notifications/subscription-created-user.mtt", {
+		var getUserHtml = (isSecondMember:Bool) -> App.current.processTemplate("mail/notifications/subscription-created-user.mtt", {
+			isSecondMember: isSecondMember,
 			catalog: catalog,
 			vendor: catalog.vendor,
 			subscription: subscription,
+			shares: shares,
 			engagement: SubscriptionService.getSubscriptionConstraints(subscription),
 			nbDistributions: SubscriptionService.getSubscriptionDistribsNb(subscription),
 			nextDistrib: Formatting.dDate(SubscriptionService.getSubscriptionDistributions(subscription)[0].date),
@@ -729,17 +713,21 @@ class SubscriptionService {
 			|| catalog.hasDefaultOrdersManagement()
 			|| catalog.catalogMinOrdersTotal > 0
 			|| defaultOrder.length > 0) {
-			db.NotificationMail.createNotification(html, html, db.NotificationMail.HOURLY, db.NotificationMail.makeSubject(subscription), catalog.group,
-				subscription.user, []);
+			for (share in shares) {
+				var html = getUserHtml(share.user.id != subscription.user.id);
+				db.NotificationMail.createNotification(html, html, db.NotificationMail.HOURLY, db.NotificationMail.makeSubject(subscription),
+					catalog.group, share.user, []);
+			}
 		}
 
 		// if the first distribution is past, and the subscription has constraints, notify the coordinator
 		if (catalog.getDistribs(false).find(d -> d.date.getTime() < Date.now().getTime()) != null
 			&& (catalog.isConstantOrdersCatalog() || catalog.hasDefaultOrdersManagement() || catalog.catalogMinOrdersTotal > 0)) {
-			html = App.current.processTemplate("mail/notifications/subscription-created-coordinator.mtt", {
+			var html = App.current.processTemplate("mail/notifications/subscription-created-coordinator.mtt", {
 				catalog: catalog,
 				vendor: catalog.vendor,
 				subscription: subscription,
+				shares: shares,
 				defaultOrder: defaultOrder,
 				engagement: SubscriptionService.getSubscriptionConstraints(subscription),
 				nbDistributions: SubscriptionService.getSubscriptionDistribsNb(subscription),
@@ -830,10 +818,16 @@ class SubscriptionService {
 		}
 
 		// Delete all the operations for this subscription
-		for (operation in getOperations(subscription, true))
+		var members = [subscription.user];
+		for (operation in getOperations(subscription, true)) {
+			var member = operation.user;
+			if (!members.exists(m -> m.id == member.id))
+				members.push(member);
 			operation.delete();
+		}
 
-		service.PaymentService.updateUserBalance(subscription.user, subscription.catalog.group);
+		for (member in members)
+			service.PaymentService.updateUserBalance(member, subscription.catalog.group);
 		subscription.delete();
 	}
 
@@ -1108,27 +1102,57 @@ class SubscriptionService {
 		}
 	}
 
+	/**
+		Create or update the operations holding the total of the orders, then the balance of the members.
+		There is one operation, for the holder, unless the members of the subscription share the payments.
+		Returns the operation of the holder.
+	**/
 	public static function createOrUpdateTotalOperation(subscription:db.Subscription):db.Operation {
 		if (subscription == null)
 			throw new Error('Pas de souscription fournie.');
 
-		var totalOperation = db.Operation.manager.select($user == subscription.user && $subscription == subscription && $type == SubscriptionTotal, true);
+		var operations = db.Operation.manager.search($subscription == subscription && $type == SubscriptionTotal, true).array();
+		var shares = subscription.getShares();
+		var holderId = subscription.user.id;
 
+		var holderOperation:db.Operation = null;
+		for (share in shares) {
+			// a member without any order owes nothing, their former operation is removed below
+			if (share.user.id != holderId && share.ordersTotal == 0)
+				continue;
+			var operation = saveTotalOperation(subscription, share.user, operations.find(o -> o.user.id == share.user.id), share.ordersTotal);
+			if (share.user.id == holderId)
+				holderOperation = operation;
+		}
+
+		if (subscription.splitPayments) {
+			for (operation in operations) {
+				var member = operation.user;
+				if (member.id == holderId || shares.exists(share -> share.user.id == member.id && share.ordersTotal != 0))
+					continue;
+				operation.delete();
+				service.PaymentService.updateUserBalance(member, subscription.catalog.group);
+			}
+		}
+
+		return holderOperation;
+	}
+
+	static function saveTotalOperation(subscription:db.Subscription, member:db.User, totalOperation:Null<db.Operation>, ordersTotal:Float):db.Operation {
 		if (totalOperation == null) {
 			totalOperation = new db.Operation();
 			totalOperation.name = "Total Commandes";
 			totalOperation.type = SubscriptionTotal;
-			totalOperation.user = subscription.user;
+			totalOperation.user = member;
 			totalOperation.subscription = subscription;
 			totalOperation.group = subscription.catalog.group;
 			totalOperation.pending = false;
 		}
 
 		// create or update it if needed
-		var currentTotalPrice = subscription.getTotalPrice();
-		if (totalOperation.id == null || totalOperation.amount != (0 - currentTotalPrice)) {
+		if (totalOperation.id == null || totalOperation.amount != (0 - ordersTotal)) {
 			totalOperation.date = Date.now();
-			totalOperation.amount = 0 - currentTotalPrice;
+			totalOperation.amount = 0 - ordersTotal;
 
 			if (totalOperation.id != null) {
 				totalOperation.update();
@@ -1163,13 +1187,16 @@ class SubscriptionService {
 	// 	}
 	// }
 
-	public static function transferBalance(fromSubscription:db.Subscription, toSubscription:db.Subscription) {
-		var balance = fromSubscription.getBalance();
-
+	/**
+		Transfer the balance of a member to another subscription that they pay
+	**/
+	public static function transferBalance(fromSubscription:db.Subscription, toSubscription:db.Subscription, member:db.User) {
 		if (fromSubscription == null || toSubscription == null)
 			throw new Error('Pas de souscriptions fournies.');
-		if (fromSubscription.user.id != toSubscription.user.id)
+		var share = fromSubscription.getMemberShare(member);
+		if (share == null || toSubscription.getMemberShare(member) == null)
 			throw new Error('Le transfert est possible uniquement pour un même membre.');
+		var balance = share.balance;
 		/** Permettre de transférer une souscription négative **/
 		/*
 			if( balance <= 0 ) throw new Error( 'Impossible de transférer un solde négatif ou à zéro.' );
@@ -1178,7 +1205,7 @@ class SubscriptionService {
 		operationFrom.name = "Transfert du solde sur la souscription #" + toSubscription.id + " de " + toSubscription.catalog.name;
 		operationFrom.type = Payment;
 		operationFrom.setPaymentData({type: 'transfer'});
-		operationFrom.user = fromSubscription.user;
+		operationFrom.user = member;
 		operationFrom.subscription = fromSubscription;
 		operationFrom.group = fromSubscription.catalog.group;
 		operationFrom.pending = false;
@@ -1189,7 +1216,7 @@ class SubscriptionService {
 		operationTo.name = "Transfert du solde de la souscription #" + fromSubscription.id + " de " + fromSubscription.catalog.name;
 		operationTo.type = Payment;
 		operationTo.setPaymentData({type: 'transfer'});
-		operationTo.user = toSubscription.user;
+		operationTo.user = member;
 		operationTo.subscription = toSubscription;
 		operationTo.group = toSubscription.catalog.group;
 		operationTo.pending = false;
@@ -1199,9 +1226,9 @@ class SubscriptionService {
 		operationFrom.insert();
 		operationTo.insert();
 
-		service.PaymentService.updateUserBalance(fromSubscription.user, fromSubscription.catalog.group);
+		service.PaymentService.updateUserBalance(member, fromSubscription.catalog.group);
 		if (fromSubscription.catalog.group.id != toSubscription.catalog.group.id) {
-			service.PaymentService.updateUserBalance(fromSubscription.user, toSubscription.catalog.group);
+			service.PaymentService.updateUserBalance(member, toSubscription.catalog.group);
 		}
 	}
 	/*public static function getDistribOrdersAverageTotal( subscription : db.Subscription ) : Float {

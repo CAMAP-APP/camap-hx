@@ -36,7 +36,7 @@ class SubscriptionAdmin extends controller.Controller {
 		view.catalog = catalog;
 		view.c = catalog;
 		view.subscriptions = catalogSubscriptions;
-		view.negativeBalanceCount = catalogSubscriptions.count(sub -> sub.getBalance() < 0);
+		view.negativeBalanceCount = catalogSubscriptions.count(sub -> !sub.paid());
 		view.subscriptionService = SubscriptionService;
 		view.nav.push('subscriptions');
 
@@ -354,23 +354,17 @@ class SubscriptionAdmin extends controller.Controller {
 		}
 	}
 
+	/**
+		Payments of a subscription (neo module : camap-ts subscriptionPayments)
+	**/
 	@tpl("contractadmin/subscriptionpayments.mtt")
 	public function doPayments(subscription:db.Subscription) {
 		if (!app.user.canManageContract(subscription.catalog))
 			throw Error('/', t._('Access forbidden'));
 
-		var totalOperation;
-		if (subscription.catalog.isActive()) {
-			totalOperation = SubscriptionService.createOrUpdateTotalOperation(subscription);
-		} else {
-			totalOperation = subscription.getTotalOperation();
-		}
+		if (subscription.catalog.isActive())
+			SubscriptionService.createOrUpdateTotalOperation(subscription);
 
-		view.subscriptionTotal = totalOperation;
-
-		var user = subscription.user;
-		view.payments = db.Operation.manager.search($user == user && $subscription == subscription && $type == Payment, {orderBy: -date}, false);
-		view.member = user;
 		view.subscription = subscription;
 
 		view.nav.push('subscriptions');
@@ -379,16 +373,28 @@ class SubscriptionAdmin extends controller.Controller {
 		checkToken();
 	}
 
+	/**
+		Get the member who pays : the holder by default, or a member who shares the payments
+	**/
+	function getPayer(subscription:db.Subscription, member:Null<db.User>):db.User {
+		if (member == null)
+			return subscription.user;
+		if (subscription.getMemberShare(member) == null)
+			throw Error('/contractAdmin/subscriptions/payments/' + subscription.id, "Ce membre ne paie pas cette souscription.");
+		return member;
+	}
+
 	@tpl("contractadmin/subscriptionbalancetransfer.mtt")
-	public function doBalanceTransfer(subscription:db.Subscription) {
+	public function doBalanceTransfer(subscription:db.Subscription, ?member:db.User) {
 		if (!app.user.canManageContract(subscription.catalog))
 			throw Error('/', t._('Access forbidden'));
+		var payer = getPayer(subscription, member);
 		/** Permettre le transfert de souscriptions négatives 
 		 */
 		/*
 			if ( subscription.getBalance() <= 0 ) throw Error( '/contractAdmin/subscriptions/payments/' + subscription.id, 'Le solde doit être positif pour pouvoir le transférer sur une autre souscription.' );
 		 */
-		var subscriptionsChoices = SubscriptionService.getUserVendorNotClosedSubscriptions(subscription);
+		var subscriptionsChoices = SubscriptionService.getUserVendorNotClosedSubscriptions(subscription, payer);
 		if (subscriptionsChoices.length == 0)
 			throw Error('/contractAdmin/subscriptions/payments/' + subscription.id,
 				'Ce membre n\'a pas d\'autre souscription. Veuillez en créer une nouvelle avec le même producteur.');
@@ -400,7 +406,7 @@ class SubscriptionAdmin extends controller.Controller {
 					throw Error('/contractAdmin/subscriptions/balanceTransfer/' + subscription.id, "Vous devez sélectionner une souscription.");
 
 				var selectedSubscription = db.Subscription.manager.get(subscriptionId);
-				SubscriptionService.transferBalance(subscription, selectedSubscription);
+				SubscriptionService.transferBalance(subscription, selectedSubscription, payer);
 			} catch (error:Error) {
 				throw Error('/contractAdmin/subscriptions/balanceTransfer/' + subscription.id, error.message);
 			}
@@ -408,7 +414,8 @@ class SubscriptionAdmin extends controller.Controller {
 			throw Ok('/contractAdmin/subscriptions/payments/' + subscription.id, 'Le transfert a bien été effectué.');
 		}
 
-		view.title = "Report de solde pour " + subscription.user.getName();
+		view.title = "Report de solde pour " + payer.getName();
+		view.payer = payer;
 		view.c = subscription.catalog;
 		view.subscriptions = subscriptionsChoices;
 		view.nav.push('subscriptions');
@@ -418,9 +425,10 @@ class SubscriptionAdmin extends controller.Controller {
 	 * inserts a payment for a CSA contract
 	 */
 	@tpl('form.mtt')
-	public function doInsertPayment(subscription:db.Subscription) {
+	public function doInsertPayment(subscription:db.Subscription, ?member:db.User) {
 		if (!app.user.canManageContract(subscription.catalog))
 			throw Error("/", t._("Action forbidden"));
+		var payer = getPayer(subscription, member);
 		var t = sugoi.i18n.Locale.texts;
 
 		var group = subscription.catalog.group;
@@ -433,8 +441,9 @@ class SubscriptionAdmin extends controller.Controller {
 
 		form.addElement(new sugoi.form.elements.StringInput("name", "Libellé", "Paiement", false));
 		var amount:Float = null;
-		if (subscription.getBalance() < 0)
-			amount = Math.abs(subscription.getBalance());
+		var balance = subscription.getMemberShare(payer).balance;
+		if (balance < 0)
+			amount = Math.abs(balance);
 		form.addElement(new sugoi.form.elements.FloatInput("amount", t._("Amount"), amount, true));
 		form.addElement(new form.CamapDatePicker("date", t._("Date"), Date.now(), sugoi.form.elements.NativeDatePicker.NativeDatePickerType.date, true));
 		var paymentTypes = service.PaymentService.getPaymentTypes(PCManualEntry, group);
@@ -453,15 +462,15 @@ class SubscriptionAdmin extends controller.Controller {
 			operation.type = db.Operation.OperationType.Payment;
 			operation.setPaymentData({type: form.getValueOf("Mtype")});
 			operation.group = group;
-			operation.user = subscription.user;
+			operation.user = payer;
 			operation.subscription = subscription;
 			operation.pending = false;
 			operation.insert();
-			service.PaymentService.updateUserBalance(subscription.user, group);
+			service.PaymentService.updateUserBalance(payer, group);
 			throw Ok(returnUrl, t._("Payment recorded"));
 		}
 
-		view.title = t._("Record a payment for ::user::", {user: subscription.user.getCoupleName()});
+		view.title = t._("Record a payment for ::user::", {user: payer.getCoupleName()});
 		view.form = form;
 	}
 

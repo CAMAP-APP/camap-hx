@@ -30,6 +30,11 @@
 </p>
 <p>
     Montant total à régler: ::subscription.getTotalPrice()::€<br />
+    ::if shares.length > 1::
+    ::foreach share shares::
+    - part de ::share.user.getName():: : ::share.ordersTotal::€<br />
+    ::end::
+    ::end::
     Un e-mail lui a été envoyé afin de lui rappeler de respecter les modalités de paiement prévues au contrat et de
     remettre le contrat PDF complété s'il existe
 </p>

@@ -71,6 +71,8 @@
 
 		<a href="/contractAdmin?old=1" class="btn btn-default btn-sm"><span class="glyphicon glyphicon-folder-close"></span> Anciens catalogues</a>
 
+		<a href="/contractAdmin/unsettled" class="btn btn-default btn-sm"><i class="icon icon-euro"></i> Catalogues non soldés</a>
+
 		::if (user.canManageAllContracts() || viewButton == "yes"):: 
 		<div class="dropdown" style="display:inline-block;">
 		  <button class="btn btn-default btn-sm dropdown-toggle btn-noAntiDoubleClick" type="button" id="dropdownMenu1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
