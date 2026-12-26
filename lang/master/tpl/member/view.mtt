@@ -140,7 +140,6 @@
 
 					::set subscriptions = subscriptionsByCatalog.get(catalog)::
 					::foreach subscription subscriptions::
-						<!-- $$subscription(::subscription::,::user::) -->
 						<div class="panel panel-default">
 							<div class="panel-heading">
 								<h3 class="panel-title">

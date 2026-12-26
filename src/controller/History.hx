@@ -1,13 +1,9 @@
 package controller;
 import Common;
-import db.MultiDistrib;
 import db.Operation;
 import db.Subscription;
 import service.OrderService;
-import service.PaymentService;
 import service.SubscriptionService;
-import sugoi.form.Form;
-import sugoi.form.elements.StringSelect;
 
 using Std;
 
@@ -20,43 +16,32 @@ class History extends Controller
 	}
 	
 	/**
-	 * history page
+	 * "Mes contrats" page (neo module : camap-ts myContracts)
 	 */
 	@logged
-	@tpl("history/default.mtt")
+	@tpl("neo.mtt")
 	function doDefault() {
-		
-		var ua = db.UserGroup.get(app.user, app.user.getGroup());
-		if (ua == null) throw Error("/", t._("You are not a member of this group"));
-		PaymentService.updateUserBalance(app.user, app.user.getGroup());
-		
-		var varOrders = new Map<String,Array<db.UserOrder>>();
-		
-		var group = App.current.user.getGroup();		
-		var from  = DateTools.delta(Date.now(), -1000.0 * 60 * 60 * 24 * 30);
-		var to 	  = DateTools.delta(Date.now(), 1000.0 * 60 * 60 * 24 * 30 * 6);
-		
-		//constant orders
-		var subscriptionsByCatalog = SubscriptionService.getActiveSubscriptionsByCatalog( app.user, group );
-		view.subscriptionsByCatalog = subscriptionsByCatalog;
-		var catalogs = Lambda.array({ iterator: subscriptionsByCatalog.keys });
-		catalogs.sort((a, b) -> tools.StringTool.compare(a.name, b.name));
-		view.catalogs = catalogs;
-		view.subscriptionService = SubscriptionService;
-				
-		//variable orders, grouped by date
-		var distribs = MultiDistrib.getFromTimeRange( group , from , to  );
-		//sort by date desc
-		distribs.sort(function(a,b){
-			return Math.round(b.distribStartDate.getTime()/1000) - Math.round(a.distribStartDate.getTime()/1000);
-		});
-		view.distribs = distribs;
-		view.prepare = OrderService.prepare;
-		
-		checkToken();
-		view.userGroup = ua;
+		var group = app.user.getGroup();
+		if (group == null || db.UserGroup.get(app.user, group) == null)
+			throw Error("/", t._("You are not a member of this group"));
+
+		view.containerId = "myContracts";
+		view.module = "myContracts";
+		view.args = {groupId: group.id};
 	}
 
+	/**
+		A subscription can be seen by its members, the managers of its catalog and the managers of the members of its group
+	**/
+	function checkSubscriptionAccess( subscription:Subscription ):Void {
+		var userId = app.user.id;
+		if (subscription.user.id == userId) return;
+		if (subscription.user2 != null && subscription.user2.id == userId) return;
+		if (app.user.canManageContract(subscription.catalog)) return;
+		var group = app.user.getGroup();
+		if (group != null && subscription.catalog.group.id == group.id && app.user.canAccessMembership()) return;
+		throw Error("/", t._("Access forbidden"));
+	}
 
 	/**
 		View a basket in a popup
@@ -93,6 +78,7 @@ class History extends Controller
 	@logged
 	@tpl("history/csaorders.mtt")
 	function doSubscriptionOrders( sub : Subscription ) {
+		checkSubscriptionAccess(sub);
 		
 		var ug = db.UserGroup.get(app.user, app.user.getGroup());
 		if (ug == null) throw Error("/", t._("You are not a member of this group"));
@@ -107,6 +93,7 @@ class History extends Controller
 	@logged
 	@tpl("history/subscriptionpayments.mtt")
 	function doSubscriptionPayments( subscription : db.Subscription ) {
+		checkSubscriptionAccess(subscription);
 		
 		var ug = db.UserGroup.get(app.user, app.user.getGroup());
 		if (ug == null) throw Error("/", t._("You are not a member of this group"));

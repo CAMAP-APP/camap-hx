@@ -61,7 +61,6 @@ class Member extends Controller
 		}
 
 		//const orders subscriptions
-		view.subscriptionService = service.SubscriptionService;
 		view.subscriptionsByCatalog = SubscriptionService.getActiveSubscriptionsByCatalog( member, app.user.getGroup() );
 
 		//notifications
