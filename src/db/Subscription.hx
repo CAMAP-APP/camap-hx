@@ -5,6 +5,16 @@ import service.SubscriptionService;
 import sys.db.Object;
 import sys.db.Types;
 
+/**
+	What a member owes and has paid for a subscription
+**/
+typedef SubscriptionShare = {
+	user:db.User,
+	ordersTotal:Float,
+	paymentsTotal:Float,
+	balance:Float
+}
+
 class Subscription extends Object {
 	public var id:SId;
 	@formPopulate("populate") @:relation(userId) public var user:db.User;
@@ -16,6 +26,12 @@ class Subscription extends Object {
 	public var defaultOrders:SNull<SText>;
 	public var absentDistribIds:SNull<SText>;
 
+	/**
+		Each member of an alternated subscription owes and pays their own baskets.
+		Set on creation, false for the former subscriptions : their holder owes everything.
+	**/
+	@hideInForms public var splitPayments:SBool;
+
 	public function populate() {
 		return App.current.user.getGroup().getMembersFormElementData();
 	}
@@ -23,7 +39,7 @@ class Subscription extends Object {
 	public function paid():Bool {
 		if (this.id == null)
 			return false;
-		return getBalance() >= 0;
+		return !getShares().exists(share -> share.balance < 0);
 	}
 
 	/**
@@ -39,12 +55,6 @@ class Subscription extends Object {
 		return Formatting.roundTo(totalPrice, 2);
 	}
 
-	public function getTotalOperation():db.Operation {
-		if (this.id == null)
-			return null;
-		return db.Operation.manager.select($user == this.user && $subscription == this && $type == SubscriptionTotal, false);
-	}
-
 	/**
 		get total of payment operations linked to this subscription
 	**/
@@ -52,7 +62,8 @@ class Subscription extends Object {
 		if (this.id == null)
 			return 0;
 		var paymentsTotal:Float = 0;
-		var operations = db.Operation.manager.search($user == user && $subscription == this && $type == Payment, null, false);
+		var operations = splitPayments ? db.Operation.manager.search($subscription == this && $type == Payment, null,
+			false) : db.Operation.manager.search($user == user && $subscription == this && $type == Payment, null, false);
 		for (operation in operations) {
 			paymentsTotal += Formatting.roundTo(operation.amount, 2);
 		}
@@ -64,6 +75,89 @@ class Subscription extends Object {
 	**/
 	public function getBalance():Float {
 		return Formatting.roundTo(this.getPaymentsTotal() - this.getTotalPrice(), 2);
+	}
+
+	/**
+		Get what each member owes and has paid, the holder first.
+		Same rules as SubscriptionSharesService.getShares() in camap-ts.
+	**/
+	public function getShares():Array<SubscriptionShare> {
+		if (this.id == null)
+			return [];
+
+		var newShare = function(member:db.User):SubscriptionShare {
+			return {user: member, ordersTotal: 0.0, paymentsTotal: 0.0, balance: 0.0};
+		}
+		var holderShare = newShare(user);
+		var shares = [holderShare];
+		if (!splitPayments) {
+			holderShare.ordersTotal = getTotalPrice();
+			holderShare.paymentsTotal = getPaymentsTotal();
+		} else {
+			var getShare = function(member:db.User):SubscriptionShare {
+				var share = shares.find(s -> s.user.id == member.id);
+				if (share == null) {
+					share = newShare(member);
+					shares.push(share);
+				}
+				return share;
+			}
+			if (user2 != null)
+				getShare(user2);
+
+			for (order in getOrdersByMember())
+				getShare(order.member).ordersTotal += order.amount;
+			for (payment in db.Operation.manager.search($subscription == this && $type == Payment, null, false))
+				getShare(payment.user).paymentsTotal += Formatting.roundTo(payment.amount, 2);
+		}
+
+		for (share in shares) {
+			share.ordersTotal = Formatting.roundTo(share.ordersTotal, 2);
+			share.paymentsTotal = Formatting.roundTo(share.paymentsTotal, 2);
+			share.balance = Formatting.roundTo(share.paymentsTotal - share.ordersTotal, 2);
+		}
+		return shares;
+	}
+
+	/**
+		Get the amount of each order with the member who gets the basket.
+		Same rule as UserOrder.getWhosTurn(), with a single query for all the distributions.
+	**/
+	function getOrdersByMember():Array<{member:db.User, amount:Float}> {
+		var orders = db.UserOrder.manager.search($subscription == this, false).array();
+		var distributionDates = new Array<Float>();
+		if (orders.exists(order -> order.user2 != null)) {
+			var catalogStartDate = catalog.startDate;
+			distributionDates = db.Distribution.manager.search($catalog == this.catalog && $date >= catalogStartDate, false)
+				.array()
+				.map(d -> d.date.getTime());
+		}
+		return orders.map(function(order) {
+			var member = user;
+			if (order.user2 != null && order.distribution != null) {
+				var distributionDate = order.distribution.date.getTime();
+				var isEven = distributionDates.count(date -> date <= distributionDate) % 2 == 0;
+				if (isEven != order.hasInvertSharedOrder())
+					member = order.user2;
+			}
+			return {member: member, amount: Formatting.roundTo(order.quantity * order.productPrice, 2)};
+		});
+	}
+
+	/**
+		Get what a member owes and has paid, null if they do not pay for this subscription
+	**/
+	public function getMemberShare(member:db.User):Null<SubscriptionShare> {
+		return getShares().find(share -> share.user.id == member.id);
+	}
+
+	/**
+		Get what is shown to a user : their share, or the one of the holder if they do not pay
+	**/
+	public function getShareFor(viewer:db.User):SubscriptionShare {
+		var shares = getShares();
+		var share = shares.find(s -> s.user.id == viewer.id);
+		return share == null ? shares[0] : share;
 	}
 
 	/**

@@ -100,15 +100,17 @@
                                     ::subscription.getTotalPrice()::&nbsp;::currency()::
                                 </td>
                                 
-                                ::set balance = subscription.getPaymentsTotal() - subscription.getTotalPrice()::
+                                ::set shares = subscription.getShares()::
                                 ::set background = ""::
-                                ::if balance < 0::
+                                ::if !subscription.paid()::
                                     ::set background = "background-color: #d9534f;"::
                                 ::else::
                                 ::set background = "background-color: #84bd55;"::
                                 ::end::
                                 <td style="vertical-align: middle;color: white;font-weight:bold; ::background::">
-                                    ::formatNum(balance)::&nbsp;::currency()::
+                                    ::foreach share shares::
+                                    <div>::if shares.length > 1::::share.user.getName():: : ::end::::formatNum(share.balance)::&nbsp;::currency()::</div>
+                                    ::end::
                                 </td>
                                 
                                 <td style="vertical-align: middle;">

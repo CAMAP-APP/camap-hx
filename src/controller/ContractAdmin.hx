@@ -104,6 +104,17 @@ class ContractAdmin extends Controller {
 	}
 
 	/**
+	 * Ended catalogs with negative balances (neo module : camap-ts unsettledCatalogs)
+	 */
+	@logged @tpl("neo.mtt")
+	function doUnsettled() {
+		view.category = 'contractadmin';
+		view.containerId = "unsettledCatalogs";
+		view.module = "unsettledCatalogs";
+		view.args = {groupId: app.user.getGroup().id};
+	}
+
+	/**
 	 * Manage roles
 	 */
 	@tpl("contractadmin/roles.mtt")

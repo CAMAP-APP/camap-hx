@@ -221,6 +221,11 @@ class Subscription extends Controller {
 
 		var minSubscriptionOrder = SubscriptionService.getMinOrdersTotalPoportional(sub.catalog, sub);
 
+		// the page shows the part of the user when the members share the payments
+		var share = sub.getShareFor(app.user);
+		// the second member can only read the subscription
+		var canEdit = app.user.id == sub.user.id || isOrdersManager(sub.catalog);
+
 		json({
 			id: sub.id,
 			startDate: sub.startDate,
@@ -229,13 +234,15 @@ class Subscription extends Controller {
 			user2: sub.user2 == null ? null : sub.user2.infos(),
 			catalogId: sub.catalog.id,
 			constraints: SubscriptionService.getSubscriptionConstraints(sub),
-			totalOrdered: sub.getTotalPrice(),
-			balance: sub.getBalance(),
+			totalOrdered: share.ordersTotal,
+			balance: share.balance,
+			shareOwner: sub.splitPayments && sub.user2 != null ? {firstName: share.user.firstName, lastName: share.user.lastName} : null,
 			distributions: distributionsWithOrders2,
 			absentDistribIds: sub.getAbsentDistribIds(),
 			defaultOrder: sub.getDefaultOrders(),
 			minSubscriptionOrder: minSubscriptionOrder,
-			canMemberEditConstOrders: SubscriptionService.canMemberEditConstOrders(sub)
+			canEdit: canEdit,
+			canMemberEditConstOrders: canEdit && SubscriptionService.canMemberEditConstOrders(sub)
 		});
 	}
 }
