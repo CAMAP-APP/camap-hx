@@ -97,32 +97,26 @@
 <div class="col-md-12">
 	<div class="article" id="vendors">
 		<h2>::_("Farmers")::</h2>
-		<div class="row">
+		<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:8px;">
 			::foreach v vendors::
-			<a href="/vendor/view/::v.id::">
-				<div class="col-md-4" style="height:unset;border-spacing: 4px;border:1px solid #e0e0e0; border-radius: 4px">
-					<div class="row">
-						<div class="col-md-2">
-							<div class="productImg" style="background-image:url('::v.getImage()::');width:48px;height:48px;"></div>
-						</div>
-						<div class="col-md-6">
+			<div style="padding:4px 8px; border:1px solid #e0e0e0; border-radius:4px;">
+				<div style="display:flex; align-items:flex-start; gap:8px;">
+					<a href="/vendor/view/::v.id::" style="display:flex; flex:1; min-width:0; gap:8px;">
+						<div class="productImg" style="background-image:url('::v.getImage()::');width:48px;height:48px;flex-shrink:0;"></div>
+						<div style="min-width:0; overflow-wrap:break-word;">
 							<b>::v.name::</b><br/>
 							<span style="font-size: 12px; color:black">::v.zipCode:: ::v.city::</span>
 						</div>
-						<div class="col-md-4">
-							<div class="btn-group" role="group" ::cond v.userId == null::>
-								$$edit(Modifier,/vendor/edit/::v.id::)
-								$$edit(Image,/vendor/addImage/::v.id::)
-							</div>
-						</div>
-						<div class="col-md-12">
-							::if(v.isDisabled())::
-							<br/><div class="alert alert-danger"><i class="icon icon-alert"></i><b> Producteur désactivé:</b> Contactez le support<br/></div>
-							::end::
-						</div>
+					</a>
+					<div style="display:flex; flex-direction:column; gap:4px;" ::cond v.userId == null::>
+						<a href="/vendor/edit/::v.id::" class="btn btn-default btn-xs"><i class="icon icon-edit"></i>&nbsp;Modifier</a>
+						<a href="/vendor/addImage/::v.id::" class="btn btn-default btn-xs"><i class="icon icon-edit"></i>&nbsp;Image</a>
 					</div>
 				</div>
-			</a>
+				::if(v.isDisabled())::
+				<div class="alert alert-danger" style="margin:8px 0 4px;"><i class="icon icon-alert"></i><b> Producteur désactivé:</b> Contactez le support</div>
+				::end::
+			</div>
 			::end::
 		</div>
 		<br/>
