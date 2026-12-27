@@ -48,14 +48,45 @@
 					::_("Payments details")::
 				</a>
 			</span>
-
-			$$neoModule(member-unsettled-subscriptions-neo-container, memberUnsettledSubscriptions, {
-				groupId: ::userGroup._group.id::,
-				userId: ::member.id::
-			})
 		
 	</div>
 		
+		<div ::cond user.getGroup().hasMembership::>
+			<h3>Adhésion</h3>
+			::set hasValidMembership = userGroup.hasValidMembership()::
+			::if(hasValidMembership)::
+				::set css = "alert alert-success"::
+			::else::
+				::set css = "alert alert-danger"::
+			::end::
+
+			<div class="::css::">
+				$$check(::hasValidMembership::)
+				::if hasValidMembership::
+					::_("Membership up to date")::
+				::else::
+					::_("Membership to renew")::
+				::end::
+				::_("for the period||full sentence : Membership up to date for the period 2017-2018"):: <b>::user.getGroup().getPeriodName(null)::</b>
+				<br/>
+			
+				<a onclick="_Camap.membershipBox(::member.id::,`::member.getName()::`,::userGroup._group.id::,'/member/view/::member.id::')" class="btn btn-default btn-sm">::_("Manage membership fees")::</a>
+			</div>
+		</div>
+
+		::set rights = userGroup.getRights()::
+		<div class="panel panel-default" ::cond rights.length > 0::>
+			<div class="panel-heading">::_("Rights")::</div>
+
+			<table class="table" style="font-size:0.8em;">
+				::foreach r rights::
+				<tr>
+					<td>::userGroup.getJsonRightName(r)::</td>
+				</tr>
+				::end::
+			</table>
+		</div>
+
 		<div class="panel panel-default ">
 			<div class="panel-heading">Notifications</div>
 			
@@ -125,46 +156,6 @@
 		userId: ::member.id::
 	})
 		
-</div>
-
-
-<div class="col-md-4">
-	
-</div>
-
-::set rights = userGroup.getRights()::
-<div class="col-md-4" ::cond rights.length > 0 ::>
-	<h3>::_("Rights")::</h3>
-	<div class="article">
-		<ul>
-		::foreach r rights::
-		<li>::userGroup.getJsonRightName(r)::</li>
-		::end::
-		</ul>
-	</div>	
-</div>
-
-<div class="col-md-4" ::cond user.getGroup().hasMembership::>
-	<h3>Adhésion</h3>
-		::set hasValidMembership = userGroup.hasValidMembership()::
-		::if(hasValidMembership)::
-			::set css = "alert alert-success"::
-		::else::
-			::set css = "alert alert-danger"::
-		::end::
-
-		<div class="::css::">
-			$$check(::hasValidMembership::)
-			::if hasValidMembership::
-				::_("Membership up to date")::
-			::else::
-				::_("Membership to renew")::
-			::end::
-			::_("for the period||full sentence : Membership up to date for the period 2017-2018"):: <b>::user.getGroup().getPeriodName(null)::</b>
-			<br/>
-			
-			<a onclick="_Camap.membershipBox(::member.id::,`::member.getName()::`,::userGroup._group.id::,'/member/view/::member.id::')" class="btn btn-default btn-sm">::_("Manage membership fees")::</a>
-		</div>
 </div>
 
 ::end::
