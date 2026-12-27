@@ -88,7 +88,8 @@ class UserGroup extends Object
 	 */
 	public function giveRight(r:Right) {
 	
-		if (hasRight(r)) return;
+		// hasRight() is always true for a super admin : check only the rights given in this group
+		if (hasGivenRight(r)) return;
 		lock();
 		var rights = getEditableRights();
 
@@ -150,6 +151,13 @@ class UserGroup extends Object
 	
 	public function hasRight(r:Right):Bool {
 		if (this.user.isAdmin()) return true;
+		return hasGivenRight(r);
+	}
+
+	/**
+	 * Right given in this group, regardless of the super admin status
+	 */
+	private function hasGivenRight(r:Right):Bool {
 		var rights = getRights();
 		switch(r){
 			case ContractAdmin(cid):					
