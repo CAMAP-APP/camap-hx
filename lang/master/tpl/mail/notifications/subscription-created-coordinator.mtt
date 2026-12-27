@@ -4,7 +4,7 @@
             ::subscription.user.getName()::
         </a> (::subscription.user.email::) a souscrit au contrat
         <a href="https://::HOST:://subscriptions/contract/::subscription.catalog.id::">::catalog.name::</a> auprès de
-        <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>.
+        <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>::if shares.length > 1::, en alternance avec ::subscription._user2.getName()::::end::.
     </b>
 </p>
 <p>

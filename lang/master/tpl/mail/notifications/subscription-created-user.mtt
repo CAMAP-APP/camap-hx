@@ -5,7 +5,7 @@
         Vous venez de souscrire au contrat
         ::end::
         <a href="https://::HOST:://subscriptions/contract/::subscription.catalog.id::">::catalog.name::</a> auprès de
-        <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>
+        <a href="https://::HOST::/vendor/view/::vendor.id::">::vendor.name::</a>::if shares.length > 1 && !isSecondMember::, en alternance avec ::subscription._user2.getName()::::end::
         ::if isVarWithMin::
         pour un montant total de ::subscription.getTotalPrice()::€ sur la durée du contrat. Vous pouvez changer vos
         commandes avant la date de fermeture de chaque commande.
@@ -53,15 +53,17 @@ C'est un contrat AMAP variable, votre commande est donc modifiable date par date
 ::end::
 
 ::if isConst::
-<p>Si un contrat papier est associé à votre souscription, pensez à le compléter et à remettre le(s) chèque(s) pour un
-    total de ::subscription.getTotalPrice()::€.</p>
 ::if shares.length > 1::
-<p>Vous alternez vos paniers : chacun paie les paniers qui lui reviennent, soit sur ce total :</p>
+<p>Si un contrat papier est associé à votre souscription, pensez à le compléter et à remettre le(s) chèque(s) pour
+    votre part. Chacun paie les paniers qui lui reviennent, sur un total de ::subscription.getTotalPrice()::€ :</p>
 <ul>
     ::foreach share shares::
     <li>::share.user.getName():: : ::share.ordersTotal::€</li>
     ::end::
 </ul>
+::else::
+<p>Si un contrat papier est associé à votre souscription, pensez à le compléter et à remettre le(s) chèque(s) pour un
+    total de ::subscription.getTotalPrice()::€.</p>
 ::end::
 ::else::
 ::if isVarWithDefault::
