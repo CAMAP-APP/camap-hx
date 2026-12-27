@@ -78,9 +78,11 @@ class UserGroup extends Object
 		return rights;
 	}
 
-	// DB rights + automatic rights
+	// DB rights + automatic rights which are not already in DB
 	public function getRights():JsonRights{
-		return getEditableRights().concat(getAutoRights());
+		var rights = getEditableRights();
+		var autoRights = getAutoRights().filter(r -> !isInRights(Right.ContractAdmin(Std.parseInt(r.params[0])), rights));
+		return rights.concat(autoRights);
 	}
 	
 	/**
@@ -88,8 +90,8 @@ class UserGroup extends Object
 	 */
 	public function giveRight(r:Right) {
 	
-		// hasRight() is always true for a super admin : check only the rights given in this group
-		if (hasGivenRight(r)) return;
+		// check only the stored rights : hasRight() is also true for a super admin, and for the vendor of a catalog
+		if (isInRights(r, getEditableRights())) return;
 		lock();
 		var rights = getEditableRights();
 
@@ -151,14 +153,10 @@ class UserGroup extends Object
 	
 	public function hasRight(r:Right):Bool {
 		if (this.user.isAdmin()) return true;
-		return hasGivenRight(r);
+		return isInRights(r, getRights());
 	}
 
-	/**
-	 * Right given in this group, regardless of the super admin status
-	 */
-	private function hasGivenRight(r:Right):Bool {
-		var rights = getRights();
+	private static function isInRights(r:Right, rights:JsonRights):Bool {
 		switch(r){
 			case ContractAdmin(cid):					
 				for ( right in rights){
