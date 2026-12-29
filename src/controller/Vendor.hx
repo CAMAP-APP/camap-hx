@@ -1,12 +1,5 @@
 package controller;
 
-import haxe.Json;
-import db.Catalog;
-import haxe.crypto.Md5;
-import service.VendorService;
-import sugoi.form.Form;
-import sugoi.tools.Utils;
-
 class Vendor extends Controller {
 	public function new() {
 		super();
@@ -71,57 +64,24 @@ class Vendor extends Controller {
 		};
 	}
 
+	/**
+		Modification d'une fiche par un groupe (neo module : camap-ts vendorEdit).
+		camap-ts contrôle les mêmes droits à l'enregistrement.
+	**/
 	@logged
-	@tpl('vendor/addimage.mtt')
-	function doAddImage(vendor:db.Vendor) {
-		if (!app.user.canManageVendor(vendor))
-			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
-		if (vendor.isLockedFor(app.user, true))
-			throw Error("/vendor/dashboard", "Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.");
-		view.vendor = vendor;
-	}
-
-	@logged
-	@tpl('form.mtt')
+	@tpl('neo.mtt')
 	function doEdit(vendor:db.Vendor) {
 		if (!app.user.canManageVendor(vendor))
 			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
 		if (vendor.isLockedFor(app.user, true))
 			throw Error("/vendor/dashboard", "Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.");
 
-		var form = VendorService.getForm(vendor);
-		var canEditEmail = vendor.canEditEmail(app.user);
-		if (!canEditEmail)
-			form.getElement("email").attributes = "readonly";
-
-		if (form.isValid()) {
-			vendor.lock();
-			try {
-				var data = form.getDatasAsObject();
-				// « readonly » ne protège que l'affichage
-				if (!canEditEmail)
-					Reflect.deleteField(data, "email");
-				vendor = VendorService.update(vendor, data);
-				vendor.update();
-				throw Ok('/contractAdmin', t._("This supplier has been updated"));
-			} catch (e:tink.core.Error) {
-				// pas de redirection : le formulaire réaffiché garde la saisie
-				app.session.addMessage(e.message, true);
-			}
-		}
-
-		// ajoutés seulement à l'affichage, pour ne pas s'empiler après un enregistrement refusé
-		app.session.addMessage("Attention, les fiches producteurs sont partagées entre les AMAP, n'ajoutez pas d'informations propres à votre AMAP.");
-
-		app.session.addMessage("Les producteurs peuvent à présent prendre le contrôle de leur fiche producteur : pour cela, assurez-vous que l'email soit le même que celui utilisé par le producteur sur son compte CAMAP.");
-
-		if (!canEditEmail)
-			app.session.addMessage("Seul un administrateur de CAMAP peut changer l'email d'une fiche producteur : s'il est faux, contactez le support.");
-
-		if (vendor.isDisabled()) {
-			app.session.addMessage('<b> Ce producteur est désactivé.</b>  ${vendor.getDisabledReason()}', true);
-		}
-
-		view.form = form;
+		view.containerId = "vendorEdit";
+		view.module = "vendorEdit";
+		view.args = {
+			vendorId: vendor.id,
+			canEditEmail: vendor.canEditEmail(app.user),
+			disabledReason: vendor.getDisabledReason()
+		};
 	}
 }

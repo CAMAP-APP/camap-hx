@@ -110,7 +110,6 @@
 					</a>
 					<div style="display:flex; flex-direction:column; gap:4px;" ::cond v.userId == null::>
 						<a href="/vendor/edit/::v.id::" class="btn btn-default btn-xs"><i class="icon icon-edit"></i>&nbsp;Modifier</a>
-						<a href="/vendor/addImage/::v.id::" class="btn btn-default btn-xs"><i class="icon icon-edit"></i>&nbsp;Image</a>
 					</div>
 				</div>
 				::if(v.isDisabled())::
