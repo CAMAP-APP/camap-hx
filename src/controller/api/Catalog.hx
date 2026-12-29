@@ -76,7 +76,10 @@ class Catalog extends Controller {
 		Get and set asbences of a Subscription
 	**/
 	public function doSubscriptionAbsences(sub:db.Subscription) {
-		if (!app.user.canManageContract(sub.catalog) && !(app.user.id == sub.user.id)) {
+		var post = sugoi.Web.getPostData();
+		// the second member can only read the absences
+		var isReadingSecondMember = post == null && sub.user2 != null && app.user.id == sub.user2.id;
+		if (!app.user.canManageContract(sub.catalog) && !(app.user.id == sub.user.id) && !isReadingSecondMember) {
 			throw new Error(Forbidden, t._('Access forbidden'));
 		}
 
@@ -90,7 +93,6 @@ class Catalog extends Controller {
 		possibleAbsences = possibleAbsences.filter(d -> d.orderEndDate.getTime() > now);
 		var lockedDistribs = absenceDistribs.filter(d -> d.orderEndDate.getTime() < now); // absences that are not editable anymore
 
-		var post = sugoi.Web.getPostData();
 		if (post != null) {
 			// we pass isContractManager in absencesServicesbecause admin can add absences, contrary to target user
 			// this is used in batchOrders page

@@ -17,6 +17,9 @@ enum PaymentContext {
  * @author web-wizard,fbarbut
  */
 class PaymentService {
+	/** The accounts of a catalog are closed this number of days after its end, same value as in camap-common (camap-ts) **/
+	static inline var PAYMENTS_CLOSING_DAYS = 180;
+
 	/**
 	 * Record a new payment operation
 	 */
@@ -270,20 +273,47 @@ class PaymentService {
 	}
 
 	/**
-	 * update user balance
+	 * Update the balance of a member : payments minus orders, for the catalogs of the group whose accounts are not closed.
+	 * Same rules as PaymentsService.getUserBalance() and SubscriptionSharesService.getShares() in camap-ts.
 	 */
 	public static function updateUserBalance(user:db.User, group:db.Group) {
 		var ua = db.UserGroup.getOrCreate(user, group);
-		//do not count pending payments
-		//var b = sys.db.Manager.cnx.request('SELECT SUM(amount) FROM Operation WHERE userId=${user.id} and groupId=${group.id} and !(type=2 and pending=1)').getFloatResult(0);
-		/**
-		* Rectification des soldes: Suppressions de toutes les opérations dont subscription.endDate < 1 janvier 2021	
-		**/
-		var b = sys.db.Manager.cnx.request('SELECT SUM(Operation.amount) FROM Operation, Subscription WHERE Operation.userId=${user.id} and Operation.groupId=${group.id} and Operation.subscriptionId = Subscription.id and year(Subscription.startDate) > 2022').getFloatResult(0);
-		b = Math.round(b * 100) / 100;
-		ua.balance = b;
+		ua.balance = computeUserBalance(user.id, group.id);
 		ua.update();
 	}
 
+	static function computeUserBalance(userId:Int, groupId:Int):Float {
+		var cnx = sys.db.Manager.cnx;
+		var closingLimit = cnx.quote(DateTools.delta(Date.now(), -DateTools.days(PAYMENTS_CLOSING_DAYS)).toString());
+		// a former second member keeps the operations of their share
+		var subscriptions = cnx.request('SELECT s.id FROM Subscription s
+			INNER JOIN Catalog c ON c.id = s.catalogId
+			WHERE c.groupId = $groupId
+			AND (c.paymentsClosed = 0 OR (c.paymentsClosed IS NULL AND c.endDate >= $closingLimit))
+			AND (s.userId = $userId OR s.userId2 = $userId OR s.id IN (
+				SELECT o.subscriptionId FROM Operation o WHERE o.userId = $userId AND o.groupId = $groupId AND o.subscriptionId IS NOT NULL
+			))').results();
+		if (subscriptions.length == 0)
+			return 0;
+		var ids = subscriptions.map(row -> row.id).join(",");
 
+		var payments = cnx.request('SELECT SUM(o.amount) FROM Operation o
+			INNER JOIN Subscription s ON s.id = o.subscriptionId
+			WHERE o.subscriptionId IN ($ids) AND o.type = ${db.Operation.OperationType.Payment.getIndex()}
+			AND IF(s.splitPayments = 1, o.userId, s.userId) = $userId').getFloatResult(0);
+
+		// the basket goes to the second member : same rule as UserOrder.getWhosTurn()
+		var isSecondMemberTurn = '(d.id IS NOT NULL AND
+			((SELECT COUNT(*) FROM Distribution d2
+				WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> ((uo.flags & 1) = 1))';
+		var amount = 'FLOOR(FLOOR(uo.quantity * uo.productPrice * 100 + 0.5) / 100 * (1 + IFNULL(uo.feesRate, 0) / 100) * 100 + 0.5) / 100';
+		var orders = cnx.request('SELECT SUM($amount) FROM UserOrder uo
+			INNER JOIN Subscription s ON s.id = uo.subscriptionId
+			INNER JOIN Catalog c ON c.id = s.catalogId
+			LEFT JOIN Distribution d ON d.id = uo.distributionId
+			WHERE uo.subscriptionId IN ($ids) AND uo.quantity > 0
+			AND IF(s.splitPayments = 1 AND uo.userId2 IS NOT NULL AND $isSecondMemberTurn, uo.userId2, s.userId) = $userId').getFloatResult(0);
+
+		return Math.round((payments - orders) * 100) / 100;
+	}
 }

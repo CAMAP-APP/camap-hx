@@ -102,6 +102,14 @@ class Operation extends sys.db.Object
 	
 	
 	/**
+	 * Moitié d'un transfert de solde entre deux souscriptions : le type "transfer" sert aussi aux virements bancaires,
+	 * seul le libellé donné par SubscriptionService.transferBalance() les distingue
+	 */
+	public function isBalanceTransfer():Bool {
+		return type == Payment && ~/^Transfert du solde (sur|de) la souscription #[0-9]+/.match(name);
+	}
+
+	/**
 	 * get translated payment type name
 	 */
 	public function getPaymentTypeName(){

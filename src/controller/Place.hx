@@ -14,8 +14,24 @@ class Place extends Controller
 		addBc('places',"Lieux","place");
 	}
 
+	/**
+		Places are managed by the administrators of the group
+	**/
+	function checkIsGroupAdmin():Void {
+		if (!app.user.isAmapManager()) throw Error("/", t._("Access forbidden"));
+	}
+
+	/**
+		A place can only be managed from its own group
+	**/
+	function checkCanManagePlace(place:db.Place):Void {
+		checkIsGroupAdmin();
+		if (place.group.id != app.user.getGroup().id) throw Error("/", t._("Access forbidden"));
+	}
+
 	@tpl('amapadmin/places.mtt')
 	function doDefault(){
+		checkIsGroupAdmin();
 		view.places = app.getCurrentGroup().getPlaces();
 		checkToken();
 		
@@ -37,7 +53,8 @@ class Place extends Controller
 	
 	@tpl('amapadmin/form.mtt')
 	function doEdit(p:db.Place) {
-		
+		checkCanManagePlace(p);
+
 		var currentAddress = p.getAddress();
 
 		var f = form.CamapForm.fromSpod(p);
@@ -65,7 +82,8 @@ class Place extends Controller
 	
 	@tpl("amapadmin/form.mtt")
 	public function doInsert() {
-		
+		checkIsGroupAdmin();
+
 		var d = new db.Place();
 		var f = form.CamapForm.fromSpod(d);
 		f.addElement(new sugoi.form.elements.StringSelect('country',t._("Country"),db.Place.getCountries(),"FR",true));
@@ -87,10 +105,13 @@ class Place extends Controller
 	}
 	
 	public function doDelete(p:db.Place) {
-		if (!app.user.isAmapManager()) throw "forbidden";
+		checkCanManagePlace(p);
 		if (checkToken()) {
 			
-			if (db.Distribution.manager.search($placeId == p.id).length > 0) 
+			// the database deletes the distributions and the cycles along with the place
+			if (db.Distribution.manager.count($placeId == p.id) > 0
+				|| db.MultiDistrib.manager.count($placeId == p.id) > 0
+				|| db.DistributionCycle.manager.count($placeId == p.id) > 0)
 				throw Error('/contractAdmin', t._("You can't delete this place because one or more distributions are linked to this place.") );
 			
 			p.lock();
