@@ -31,6 +31,11 @@ class Transaction extends controller.Controller
 			throw Error( '/', 'Cette opération n\'est rattachée à aucune souscription' );
 		}
 		
+		// les deux moitiés doivent garder le même montant, et leur libellé est leur seul lien
+		if( operation.isBalanceTransfer() ) {
+			throw Error( returnUrl, 'Un transfert de solde ne peut pas être modifié. Supprimez-le sur les deux souscriptions, puis refaites-le.' );
+		}
+
 		App.current.event( PreOperationEdit( operation ) );
 		
 		operation.lock();
