@@ -33,7 +33,29 @@
 			::end::
 		</p>
 		<hr/>
-		
+
+		<h3>Statut</h3>
+		<p>
+			::if group.isDisabled()::
+			<span class="label label-danger">Désactivé : ::group.getDisabledReasonLabel()::</span>
+			::else::
+			<span class="label label-success">Actif</span>
+			::end::
+		</p>
+		<form action="/admin/group/setDisabled/::group.id::" method="post" class="form-inline">
+			<input type="hidden" name="token" value="::token::" />
+			<select name="reason" class="form-control">
+				<option value="">Actif</option>
+				::foreach r reasons::
+				<option value="::r.value::" ::attr selected (r.value==group.disabled):: >::r.label::</option>
+				::end::
+			</select>
+			<button type="submit" class="btn btn-primary">Enregistrer</button>
+		</form>
+		<p class="help-block">
+			Les membres d'un groupe désactivé voient un message à la place de la page d'accueil du groupe.
+			« Déménagé » ajoute un bouton vers le site web du groupe, s'il est renseigné.
+		</p>
 
 		<hr/>
 		<h3>Lieux de livraison</h3>		

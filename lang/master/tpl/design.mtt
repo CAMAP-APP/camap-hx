@@ -1,6 +1,8 @@
 ﻿::use 'base.mtt'::
 
 <style>
+	.navbar-header-current a { color: inherit; margin-right: 12px; white-space: nowrap; }
+	.navbar-header-current a.active { color: #eb7334; }
 </style>
 		
 		::if getParam('__redirect')!=null::
@@ -41,11 +43,13 @@
 						<span ::cond forceTitleMobile != null::>
 							::forceTitleMobile::
 						</span>
-						<span ::cond category=="home"::>
-							<i class="icon icon-basket"></i>  Commandes
-						</span>
-						<span ::cond category=="history"::>
-							<i class="icon icon-book"></i> Mes Contrats
+						<span ::cond category=="home" || category=="history"::>
+							<a href="/" ::attr class if(category=="home") 'active' ::>
+								<i class="icon icon-basket"></i> Commandes
+							</a>
+							<a href="/history" ::attr class if(category=="history") 'active' ::>
+								<i class="icon icon-book"></i> Mes Contrats
+							</a>
 						</span>
 						<span ::cond category=="amap"::>
 							<i class="icon icon-farmer"></i> ::_("Farmers")::

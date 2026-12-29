@@ -51,6 +51,9 @@ class Catalog extends Object
 	public var absencesStartDate : SNull<SDateTime>;
 	public var absencesEndDate : SNull<SDateTime>;
 
+	// closed accounts : choice of the group, null for the automatic closing (see PaymentService.updateUserBalance())
+	@hideInForms public var paymentsClosed : SNull<SBool>;
+
 	@:skip inline public static var TYPE_CONSTORDERS = 0; 	//constant orders catalog (contrat AMAP classique)
 	@:skip inline public static var TYPE_VARORDER = 1;		//variable orders catalog (contrat AMAP variable)
 	@:skip var cache_hasActiveDistribs : Bool;

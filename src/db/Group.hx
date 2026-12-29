@@ -463,4 +463,22 @@ class Group extends Object
 		return disabled!=null;
 	}
 
+	/**
+		Libellés des raisons de désactivation (valeurs de GroupDisabledReason de camap-ts)
+	**/
+	public static function getDisabledReasonLabels():Array<{value:String, label:String}> {
+		return [
+			{value: "SUSPENDED", label: "Suspendu (participation annuelle non réglée)"},
+			{value: "BLOCKED_BY_ADMIN", label: "Bloqué par un administrateur"},
+			{value: "MOVED", label: "Déménagé"},
+		];
+	}
+
+	public function getDisabledReasonLabel():Null<String> {
+		if (this.disabled == null)
+			return null;
+		var reason = Lambda.find(getDisabledReasonLabels(), r -> r.value == this.disabled);
+		return reason == null ? this.disabled : reason.label;
+	}
+
 }
