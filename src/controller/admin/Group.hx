@@ -7,66 +7,52 @@ class Group extends controller.Controller
 		super();	
 	}
 
+	/**
+		Recherche de groupes par numéro ou nom, département et statut (raison de désactivation, "active" ou "disabled")
+	**/
+	@admin
 	@tpl("admin/group/default.mtt")
-	function doDefault() {
-		var groups = [];
-		var total = 0;
+	function doDefault(?args:{?search:String, ?zipCodes:String, ?status:String}) {
+		var search:String = args == null || args.search == null ? "" : StringTools.trim(args.search);
+		var zipCodes:String = args == null || args.zipCodes == null ? "" : StringTools.trim(args.zipCodes);
+		var status:String = args == null || args.status == null ? "" : args.status;
+		var reasons = db.Group.getDisabledReasonLabels();
+		var cnx = sys.db.Manager.cnx;
+		var conditions = ["true"];
 
-		// form
-		var f = new sugoi.form.Form("groups");
-		f.method = GET;
-		f.addElement(new sugoi.form.elements.StringInput("groupName", "Nom du groupe"));
-		f.addElement(new sugoi.form.elements.StringInput("zipCodes", "Saisir des numéros de département séparés par des virgules ou laisser vide."));
-		
-		var sql_select = "SELECT g.*,p.name as pname, p.address1,p.address2,p.zipCode,p.country,p.city";
-		var sql_where_or = [];
-		var sql_where_and = [];
-		var sql_end = "ORDER BY g.id ASC";
-		var sql_from = [
-			"`Group` g LEFT JOIN Place p ON g.placeId=p.id"
-		];
-
-		if (f.isValid()) {
-			// filter by zip codes
-			var zipCodes:Array<Int> = f.getValueOf("zipCodes") != null ? f.getValueOf("zipCodes").split(",").map(Std.parseInt) : [];
-			if (zipCodes.length > 0) {
-				for (zipCode in zipCodes) {
-					var min = zipCode * 1000;
-					var max = zipCode * 1000 + 999;
-					sql_where_or.push('(p.zipCode>=$min and p.zipCode<=$max)');
-				}
-			}
-
-			
-
-			// group name
-			if (f.getValueOf("groupName") != null) {
-				sql_where_and.push('g.name like "%${f.getValueOf("groupName")}%"');
-			}
-		} else {
-			
+		if (search != "") {
+			var condition = "g.name LIKE " + cnx.quote("%" + search + "%");
+			if (~/^[0-9]+$/.match(search))
+				condition += " OR g.id = " + search;
+			conditions.push('($condition)');
 		}
 
-		// QUERY
-		if (sql_where_and.length == 0)
-			sql_where_and.push("true");
-		if (sql_where_or.length == 0)
-			sql_where_or.push("true");
-		var sql = '$sql_select FROM ${sql_from.join(", ")} WHERE (${sql_where_or.join(" OR ")}) AND ${sql_where_and.join(" AND ")} $sql_end';
-		for (g in db.Group.manager.unsafeObjects(sql, false)) {
-			groups.push(g);
+		var departments = zipCodes.split(",").map(Std.parseInt).filter(d -> d != null);
+		if (departments.length > 0) {
+			conditions.push("(" + departments.map(d -> '(p.zipCode >= ${d * 1000} AND p.zipCode <= ${d * 1000 + 999})').join(" OR ") + ")");
 		}
 
-		view.form = f;
-
-		for (g in groups) {
-			total++;
+		if (status == "active") {
+			conditions.push("g.disabled IS NULL");
+		} else if (status == "disabled") {
+			conditions.push("g.disabled IS NOT NULL");
+		} else if (Lambda.exists(reasons, r -> r.value == status)) {
+			conditions.push("g.disabled = " + cnx.quote(status));
 		}
 
-		// TOTALS
-		total = groups.length;
-		view.total = total;
+		var sql = "SELECT g.*, p.name as pname, p.address1, p.address2, p.zipCode, p.country, p.city"
+			+ " FROM `Group` g LEFT JOIN Place p ON g.placeId = p.id"
+			+ " WHERE " + conditions.join(" AND ")
+			+ " ORDER BY g.id ASC";
+		var groups = Lambda.array(db.Group.manager.unsafeObjects(sql, false));
+
 		view.groups = groups;
+		view.total = groups.length;
+		view.disabledCount = Lambda.count(groups, g -> g.isDisabled());
+		view.search = search;
+		view.zipCodes = zipCodes;
+		view.status = status;
+		view.reasons = reasons;
 	}
 
 
@@ -91,9 +77,29 @@ class Group extends controller.Controller
 		}
 	
 		view.vendors = group.getActiveVendors();
+		view.reasons = db.Group.getDisabledReasonLabels();
 		checkToken();		
 	}
 
+
+	/**
+		Active ou désactive un groupe. reason vide = actif, sinon une valeur de getDisabledReasonLabels()
+	**/
+	@admin
+	public function doSetDisabled(group:db.Group, args:{?reason:String}) {
+		if (!checkToken())
+			throw Error('/admin/group/view/${group.id}', "Jeton invalide, recommencez.");
+
+		var reason:Null<String> = args.reason == "" ? null : args.reason;
+		if (reason != null && !Lambda.exists(db.Group.getDisabledReasonLabels(), r -> r.value == reason))
+			throw Error('/admin/group/view/${group.id}', "Raison inconnue.");
+
+		group.lock();
+		group.disabled = reason;
+		group.update();
+
+		throw Ok('/admin/group/view/${group.id}', reason == null ? "Groupe réactivé" : "Groupe désactivé");
+	}
 
 	@admin
 	public function doAddMe(g:db.Group){		

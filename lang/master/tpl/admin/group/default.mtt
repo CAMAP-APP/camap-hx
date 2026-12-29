@@ -2,18 +2,21 @@
 
 <h2>Admin Groupes</h2>
 
-<p>
-	::raw form::
-</p>
+<form action="/admin/group" method="get" class="form-inline" style="margin-bottom:16px;">
+	<input type="text" class="form-control" name="search" value="::search::" placeholder="Id ou nom du groupe" />
+	<input type="text" class="form-control" name="zipCodes" value="::zipCodes::" placeholder="Départements (ex : 44,49)" />
+	<select name="status" class="form-control">
+		<option value="">Tous les statuts</option>
+		<option value="active" ::attr selected (status=="active"):: >Actifs</option>
+		<option value="disabled" ::attr selected (status=="disabled"):: >Désactivés (toutes raisons)</option>
+		::foreach r reasons::
+		<option value="::r.value::" ::attr selected (r.value==status):: >::r.label::</option>
+		::end::
+	</select>
+	<button type="submit" class="btn btn-default"><span class="glyphicon glyphicon-search"></span> Rechercher</button>
+</form>
 
-<p>
-	<table class="table table-bordered">
-		<tr>
-			<th style="text-align:center;">Total</th>					
-			<th style="text-align:center;">Actifs</th>				
-		</tr>		
-	</table>
-</p>
+<p>::total:: groupe(s), dont ::disabledCount:: désactivé(s)</p>
 
 <table class="table table-bordered table-condensed table-striped" >
 	<tr>
@@ -21,7 +24,7 @@
 		<th>Nom</th>		
 		<th>Code postal</th>
 		<th>Pays</th>
-		
+		<th>Statut</th>
 	</tr>
 	::foreach g groups::	
 	<tr>
@@ -37,7 +40,13 @@
 		<td>
 			::g.country::
 		</td>
-		
+		<td>
+			::if g.isDisabled()::
+			<span class="label label-danger">::g.getDisabledReasonLabel()::</span>
+			::else::
+			<span class="label label-success">Actif</span>
+			::end::
+		</td>
 	</tr>
 	::end::
 </table>
