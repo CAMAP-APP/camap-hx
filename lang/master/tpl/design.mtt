@@ -9,7 +9,7 @@
 			<!-- need to login to go to this page-->
 			<script>
 				if (window.location.pathName != "/user/login"){
-					window.location.href = '/user/login?__redirect=::raw getParam("__redirect")::';
+					window.location.href = '/user/login?__redirect=' + encodeURIComponent(::raw jsLiteral(getParam("__redirect"))::);
 				}
 			</script>
 		::end::
@@ -154,7 +154,7 @@
 					<i class="icon icon-alert"></i>					
 					::end::
 					
-					::raw notification.text::					
+					::raw messageHtml(notification.text)::					
 				</div>
 				::end::
 			</div>	

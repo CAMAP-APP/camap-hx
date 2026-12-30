@@ -233,7 +233,7 @@ class App {
 			var modalElement = Browser.document.getElementById("myModal");
 			var modal = new Modal(modalElement);
 			modalElement.querySelector(".modal-body").innerHTML = data;
-			if (title != null) modalElement.querySelector(".modal-title").innerHTML = title;
+			if (title != null) modalElement.querySelector(".modal-title").textContent = title;
 			if (!large) modalElement.querySelector(".modal-dialog").classList.remove("modal-lg");
 			modal.show();
 		}
