@@ -36,7 +36,6 @@ CAMAP_HOST_RT="${CAMAP_HOST:-}"
 CAMAP_BRIDGE_API_RT="${CAMAP_BRIDGE_API:-}"
 FRONT_URL_RT="${FRONT_URL:-}"
 FRONT_GRAPHQL_URL_RT="${FRONT_GRAPHQL_URL:-}"
-MAPBOX_KEY_RT="${MAPBOX_KEY:-}"
 
 echo "[entrypoint] Generating env.js at $ENVJS"
 {
@@ -59,7 +58,6 @@ echo "[entrypoint] Generating env.js at $ENVJS"
   emit "CAMAP_BRIDGE_API"  "$CAMAP_BRIDGE_API_RT"
   emit "FRONT_URL"         "$FRONT_URL_RT"
   emit "FRONT_GRAPHQL_URL" "$FRONT_GRAPHQL_URL_RT"
-  emit "MAPBOX_KEY"        "$MAPBOX_KEY_RT"
   printf '\n});\n'
 } > "$ENVJS"
 
