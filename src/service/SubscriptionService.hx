@@ -322,7 +322,7 @@ class SubscriptionService {
 			for (order in subscriptionOrders) {
 				if (order.quantity == 0)
 					continue;
-				label += tools.FloatTool.clean(order.quantity) + ' x ' + Product.manager.get(order.productId).name + '<br />';
+				label += tools.FloatTool.clean(order.quantity) + ' x ' + StringTools.htmlEscape(Product.manager.get(order.productId).name) + '<br />';
 			}
 			label += "à chaque distribution.";
 			out.push(label);

@@ -26,7 +26,7 @@
                 ::raw o.smartQt::
             </td>
             <td>
-                <a href="#" onclick="_Camap.overlay('/shop/productInfo/::o.productId::','::o.productName::')">
+                <a href="#" onclick="_Camap.overlay('/shop/productInfo/::o.productId::','::escapeJS(o.productName)::')">
                     <img src="::o.productImage::" style="width:32px;height:32px;" />
                         ::o.productName::
                 </a>
