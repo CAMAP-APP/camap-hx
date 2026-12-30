@@ -38,12 +38,19 @@ class User extends Controller {
 
 		// if its needed to redirect after login
 		if (app.params.exists("redirect")) {
-			view.redirect = app.params.exists("redirect");
+			view.redirect = getLocalPath(app.params.get("redirect"));
 		} else if (getParam("__redirect") != null) {
-			view.redirect = getParam("__redirect");
+			view.redirect = getLocalPath(getParam("__redirect"));
 		} else {
 			view.redirect = '/';
 		}
+	}
+
+	/**
+		The page to open after the login must be a page of this site
+	**/
+	static function getLocalPath(path:String):String {
+		return path != null && ~/^\/([^\/\\]|$)/.match(path) ? path : "/";
 	}
 
 	/**

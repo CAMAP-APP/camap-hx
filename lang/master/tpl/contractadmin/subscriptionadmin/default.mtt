@@ -85,7 +85,7 @@
                                     </div>
                                 </td>
                                 <td style="vertical-align: middle;">
-                                    $$nullSafe(::subscriptionService.getSubscriptionConstraints(subscription)::)
+                                    ::raw subscriptionService.getSubscriptionConstraints(subscription)::
                                 </td>
                                 <td style="vertical-align: middle;">
                                     du ::sDate(subscription.startDate)::<br/>

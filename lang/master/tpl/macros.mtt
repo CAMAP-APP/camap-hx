@@ -67,7 +67,7 @@ document.addEventListener("DOMContentLoaded", function(event) {
 		::if b.next::<a href="::url::/?page=::b.next::">::_("Next")::</a>::else:: ::_("Next"):: ::end:: &gt;
 	</macro>
 	
-	<macro name="nullSafe(text)">::if text==null::	::else::::raw text::::end::</macro>
+	<macro name="nullSafe(text)">::if text==null::	::else::::text::::end::</macro>
 	
 	<macro name="edit(text,url)">		
 		<a href="::url::" class="btn btn-default btn-sm">

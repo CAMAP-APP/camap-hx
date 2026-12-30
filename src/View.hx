@@ -282,6 +282,24 @@ class View extends sugoi.BaseView {
 		return service.BridgeService.getNeoModuleScripts();
 	}
 
+	/**
+		JavaScript literal of a simple value, safe in a script of the page
+	**/
+	public function jsLiteral(v:Dynamic):String {
+		return StringTools.replace(haxe.Json.stringify(v), "<", "\\u003c");
+	}
+
+	/**
+		Text of a notification: it can contain links and simple formatting, but also the names of users, vendors...
+		Everything else is displayed as text.
+	**/
+	public function messageHtml(text:String):String {
+		if (text == null) return "";
+		// links only to a page of this site or to a web address
+		var tag = ~/<(\/?(b|i|strong|em|p|ul|li)|br\s*\/?|\/a|a(\s+(href=("(\/|https?:)[^"<>]*"|'(\/|https?:)[^'<>]*')|(class|target)=("[^"<>]*"|'[^'<>]*')))*\s*)>|</i;
+		return tag.map(text, function(r) return r.matched(0) == "<" ? "&lt;" : r.matched(0));
+	}
+
 	public function neoArgs(args:Dynamic) {
 		function safeNeoArg(arg:Dynamic) {
 			var buf:Array<String> = [];
@@ -301,7 +319,8 @@ class View extends sugoi.BaseView {
 			return buf.join(',');
 		}
 
-		return safeNeoArg(args);
+		// the arguments are written in a script of the page
+		return StringTools.replace(safeNeoArg(args), "<", "\\u003c");
 	}
 
 	/** 
