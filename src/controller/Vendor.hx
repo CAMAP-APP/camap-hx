@@ -73,15 +73,14 @@ class Vendor extends Controller {
 	function doEdit(vendor:db.Vendor) {
 		if (!app.user.canManageVendor(vendor))
 			throw Error("/contractAdmin", "Vous n'avez pas les droits de modification de ce producteur");
-		if (vendor.isLockedFor(app.user, true))
-			throw Error("/vendor/dashboard", "Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.");
 
 		view.containerId = "vendorEdit";
 		view.module = "vendorEdit";
 		view.args = {
 			vendorId: vendor.id,
 			canEditEmail: vendor.canEditEmail(app.user),
-			disabledReason: vendor.getDisabledReason()
+			disabledReason: vendor.getDisabledReason(),
+			readOnly: vendor.isLockedFor(app.user)
 		};
 	}
 }

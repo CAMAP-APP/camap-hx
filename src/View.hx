@@ -287,7 +287,7 @@ class View extends sugoi.BaseView {
 			var buf:Array<String> = [];
 			for (k in Reflect.fields(arg)) {
 				var v = Reflect.field(arg, k);
-				if (Std.is(v, String) || Std.is(v, Int) || Std.is(v, Float) || v == null) {
+				if (Std.is(v, String) || Std.is(v, Int) || Std.is(v, Float) || Std.is(v, Bool) || v == null) {
 					buf.push('${k}: ${haxe.Json.stringify(v)}');
 				} else {
 					var str = '${k}: {';
