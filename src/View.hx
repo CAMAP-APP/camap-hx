@@ -288,7 +288,9 @@ class View extends sugoi.BaseView {
 			for (k in Reflect.fields(arg)) {
 				var v = Reflect.field(arg, k);
 				if (Std.is(v, String) || Std.is(v, Int) || Std.is(v, Float) || Std.is(v, Bool) || v == null) {
-					buf.push('${k}: ${haxe.Json.stringify(v)}');
+					// the arguments are written in a script of the page
+					var json = StringTools.replace(haxe.Json.stringify(v), "<", "\\u003c");
+					buf.push('${k}: ${json}');
 				} else {
 					var str = '${k}: {';
 					str += safeNeoArg(v);
