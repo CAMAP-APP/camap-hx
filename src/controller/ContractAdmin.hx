@@ -949,14 +949,18 @@ class ContractAdmin extends Controller {
 	function doView(catalog:db.Catalog) {
 		view.nav.push("view");
 		sendNav(catalog);
-		checkToken();
-
-		catalog.check();
 
 		if (!app.user.canManageContract(catalog))
 			throw Error("/", t._("You do not have the authorization to manage this contract"));
 
-		view.c = view.contract = catalog;
+		catalog.check();
+
+		// generate a token
+		checkToken();
+
+		view.c = catalog;
+		// same right as doDelete()
+		view.args = {catalogId: catalog.id, deleteToken: app.user.canManageAllContracts() ? view.token : null};
 	}
 
 	function doDocuments(dispatch:haxe.web.Dispatch) {
