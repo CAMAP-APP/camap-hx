@@ -44,9 +44,16 @@ class Subscription extends Object {
 
 	/**
 		get total cost of subscription orders
-		@param without a distribution to leave out
+		No optional argument here: the templates call this method, and Templo requires all the arguments.
 	**/
-	public function getTotalPrice(?without:db.Distribution):Float {
+	public function getTotalPrice():Float {
+		return getTotalPriceWithout(null);
+	}
+
+	/**
+		Same total, leaving out a distribution
+	**/
+	function getTotalPriceWithout(without:Null<db.Distribution>):Float {
 		if (this.id == null)
 			return 0;
 		var totalPrice:Float = 0;
@@ -83,9 +90,16 @@ class Subscription extends Object {
 	/**
 		Get what each member owes and has paid, the holder first.
 		Same rules as SubscriptionSharesService.getShares() in camap-ts.
-		@param without a distribution to leave out, as if it had been removed
+		No optional argument here: the templates call this method, and Templo requires all the arguments.
 	**/
-	public function getShares(?without:db.Distribution):Array<SubscriptionShare> {
+	public function getShares():Array<SubscriptionShare> {
+		return getSharesWithout(null);
+	}
+
+	/**
+		Same shares, as if a distribution had been removed
+	**/
+	public function getSharesWithout(without:Null<db.Distribution>):Array<SubscriptionShare> {
 		if (this.id == null)
 			return [];
 
@@ -95,7 +109,7 @@ class Subscription extends Object {
 		var holderShare = newShare(user);
 		var shares = [holderShare];
 		if (!splitPayments) {
-			holderShare.ordersTotal = getTotalPrice(without);
+			holderShare.ordersTotal = getTotalPriceWithout(without);
 			holderShare.paymentsTotal = getPaymentsTotal();
 		} else {
 			var getShare = function(member:db.User):SubscriptionShare {

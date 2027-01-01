@@ -618,7 +618,7 @@ class DistributionService
 	static function checkNoRefund(d:db.Distribution, subscriptions:Array<db.Subscription>):Void {
 		for (subscription in subscriptions) {
 			var before = subscription.getShares();
-			var member = findOverpaid(before, subscription.getShares(d));
+			var member = findOverpaid(before, subscription.getSharesWithout(d));
 			if (member != null)
 				throw new Error('Vous ne pouvez pas annuler cette distribution : ${member.getName()} aurait payé plus que le montant de sa souscription. Vous pouvez cependant la reporter, avec le bouton "Dates".');
 		}
