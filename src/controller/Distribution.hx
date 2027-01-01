@@ -339,7 +339,12 @@ class Distribution extends Controller {
 		text += "</ul></div>";
 		var alternatingNb = service.TurnService.getAlternatingSubscriptions(d.catalog).length;
 		if (alternatingNb > 0) {
-			text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Des souscriptions de ce contrat sont alternées entre deux adhérents (" + alternatingNb + "). Si la nouvelle date dépasse une autre distribution du contrat, ou la rejoint, les paniers ne se suivent plus dans le même ordre : choisissez ci-dessous ce que deviennent leurs tours, et pensez à les prévenir.</div>";
+			text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Des souscriptions de ce contrat sont alternées entre deux adhérents (" + alternatingNb + "). Si la nouvelle date dépasse une autre distribution du contrat, ou la rejoint, les paniers ne se suivent plus dans le même ordre : choisissez ci-dessous ce que deviennent leurs tours.<br/>Si vous choisissez « Alterner », <b>un mail est envoyé automatiquement aux adhérents dont les tours changent</b>, avec leurs nouvelles dates. Sinon, pensez à prévenir ceux dont le panier est reporté.</div>";
+			text += "<script>document.addEventListener('submit', function (e) {
+				var turns = document.querySelector('input[name=distribShifting_turns]:checked');
+				if (e.target.id === 'distribShifting' && turns && turns.value === 'alternate'
+					&& !confirm('Les tours des souscriptions alternées peuvent changer. Un mail sera envoyé automatiquement aux adhérents concernés, avec leurs nouvelles dates.\\n\\nReporter la distribution ?')) e.preventDefault();
+			});</script>";
 		}
 		view.text = text;
 

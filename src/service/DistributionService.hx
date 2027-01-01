@@ -419,7 +419,8 @@ class DistributionService
 
 	/**
 		shift a distribution 
-		@param keepTurns if false, the alternating subscriptions take turns again in the new order of the dates
+		@param keepTurns if false, the alternating subscriptions take turns again in the new order of the dates,
+		and the members whose turns have changed receive a mail
 	**/
 	public static function shiftDistribution(d:db.Distribution,newMd:db.MultiDistrib,dispatchEvent:Bool,?keepTurns=true){
 
@@ -448,6 +449,8 @@ class DistributionService
 		var sharesBefore = alternatingSubscriptions.map(s -> s.getShares());
 		var turns = TurnService.getTurns(catalog);
 		var movedTurn = turns.get(d.id);
+		var basketsBefore = keepTurns ? [] : alternatingSubscriptions.map(s -> TurnMailService.getBaskets(s, turns));
+		var oldDate = d.date;
 		var firstDate = d.date.getTime() < newMd.distribStartDate.getTime() ? d.date : newMd.distribStartDate;
 
 		if (existingDistribution != null){
@@ -598,6 +601,9 @@ class DistributionService
 					throw new Error('Vous ne pouvez pas reprendre l\'alternance dans le nouvel ordre des dates : ${member.getName()} aurait payé plus que le montant de sa part. Choisissez plutôt que chaque adhérent garde ses paniers.');
 				SubscriptionService.createOrUpdateTotalOperation(subscription);
 			}
+
+			if (!keepTurns)
+				notifyTurns(alternatingSubscriptions, basketsBefore, oldDate, newMd.distribStartDate);
 		}
 
 		if(dispatchEvent) App.current.event(EditDistrib(d));
@@ -616,6 +622,25 @@ class DistributionService
 			if (member != null)
 				throw new Error('Vous ne pouvez pas annuler cette distribution : ${member.getName()} aurait payé plus que le montant de sa souscription. Vous pouvez cependant la reporter, avec le bouton "Dates".');
 		}
+	}
+
+	static function notifyTurns(subscriptions:Array<db.Subscription>, basketsBefore:Array<Array<TurnMailService.Basket>>, oldDate:Date, newDate:Date):Void {
+		var turns = TurnService.getTurns(subscriptions[0].catalog);
+		var results = [];
+		for (i in 0...subscriptions.length) {
+			var baskets = TurnMailService.getBaskets(subscriptions[i], turns);
+			results = results.concat(TurnMailService.notify(subscriptions[i], basketsBefore[i], baskets, oldDate, newDate));
+		}
+		var getNames = function(isSent:Bool):String {
+			return results.filter(r -> r.isSent == isSent).map(r -> StringTools.htmlEscape(r.member.getName())).join(", ");
+		}
+		var session = App.current.session;
+		if (results.length == 0)
+			session.addMessage("Aucun tour n'a changé pour les souscriptions alternées : aucun mail n'a été envoyé.");
+		if (getNames(true) != "")
+			session.addMessage("Les tours ont changé, un mail a été envoyé à : " + getNames(true) + ".");
+		if (getNames(false) != "")
+			session.addMessage("Les tours ont changé, mais ces adhérents n'ont pas d'adresse mail valide, pensez à les prévenir : " + getNames(false) + ".", true);
 	}
 
 	/**
