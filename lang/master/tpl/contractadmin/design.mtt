@@ -72,7 +72,7 @@
 					<i class="icon icon-basket"></i> ::_("Orders")::
 				</a>
 			</li>
-			<li id="stats">
+			<li id="stats" ::attr class if(nav[1]=="stats") 'active'::>
 				<a href="/contractAdmin/stats/::c.id::">
 					<i class="icon icon-chart"></i> ::_("Stats")::
 				</a>
