@@ -18,6 +18,4 @@
 
 	camap_api="http://nest-camap:3010"
 	camap_bridge_api="http://nest-camap:3010"
-	
-	mapbox_server_token="foobar"
 />

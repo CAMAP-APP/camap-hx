@@ -1,14 +1,11 @@
 package controller;
 import Common;
 import db.Group;
-import payment.Cash;
-import payment.Cash;
 import service.BridgeService;
 import service.DistributionService;
 import service.OrderService;
 import service.SubscriptionService;
 import service.WaitingListService;
-import sugoi.form.elements.StringInput;
 
 /**
  * Groups
@@ -127,63 +124,33 @@ class Group extends controller.Controller
 	}
 	
 	/**
-	 * create a new group
-	 */
-	@tpl("form.mtt")
-	function doCreate() {
-		view.title = "Créer un nouveau groupe " + App.current.getTheme().name;
-
-       if (!app.user.isAdmin()){
-         throw Error("/","Vous ne pouvez pas créer de nouveau groupe.
-         Vous devez faire une demande sur <a href=\"https://www.amap44.org/camap/\" target=_blank;>notre site</a> et nous vous contacterons.");
-       } 
-
-		var p = new db.Place();
-		var f = form.CamapForm.fromSpod(p);
-		f.addElement(new sugoi.form.elements.StringSelect('country',t._("Country"),db.Place.getCountries(),p.country,true));			
-		f.addElement(new StringInput("groupName", t._("Name of your group"), "", true),1);
-		f.getElement("name").label = "Nom du lieu";
-		f.removeElementByName("lat");
-		f.removeElementByName("lng");
-
-		f.addElement(new sugoi.form.elements.Html("infos","<h4>Lieu de distribution</h4>Renseignez le nom et adresse du lieu qui acceuillera les distributions de produits.<br/>Vous pourrez changer cette adresse plus tard si nécéssaire."),3);
-		
-		if (f.checkToken()) {
-			
-			var user = app.user;
-			
-			var g = new db.Group();
-			g.name = f.getValueOf("groupName");
-			g.contact = user;
-			g.hasMembership=true;
-			g.regOption = WaitingList;
-			g.setAllowedPaymentTypes([payment.Cash.TYPE,payment.Check.TYPE]);
-			g.insert();
-			
-			var ua = new db.UserGroup();
-			ua.user = user;
-			ua.group = g;
-			ua.insert();
-			ua.giveRight(Right.GroupAdmin);
-			ua.giveRight(Right.Membership);
-			ua.giveRight(Right.Messages);
-			ua.giveRight(Right.ContractAdmin(null));
-			
-			//insert place
-			f.toSpod(p); 	
-			p.group = g;		
-			p.insert();
-
-			service.PlaceService.geocode(p);
-
-			App.current.session.data.amapId  = g.id;
-			app.session.data.newGroup = true;
-
-			throw Redirect("/");
+		Creation of a group (neo module : camap-ts groupCreate).
+		camap-ts checks the same right.
+	**/
+	@logged
+	@tpl("neo.mtt")
+	function doCreate():Void {
+		if (!app.user.isAdmin()){
+			throw Error("/","Vous ne pouvez pas créer de nouveau groupe.
+			Vous devez faire une demande sur <a href=\"https://www.amap44.org/camap/\" target=_blank;>notre site</a> et nous vous contacterons.");
 		}
-		
-		view.form= f;
-		
+
+		view.noGroup = true;
+		view.containerId = "groupCreate";
+		view.module = "groupCreate";
+		view.args = {};
+	}
+
+	/**
+		The group just created by camap-ts becomes the current one
+	**/
+	@logged
+	function doCreated(group:db.Group):Void {
+		if (!app.user.isAdmin()) throw Error("/", t._("Access forbidden"));
+
+		app.session.data.amapId = group.id;
+		app.session.data.newGroup = true;
+		throw Redirect("/");
 	}
 
 	@tpl("group/csa.mtt")

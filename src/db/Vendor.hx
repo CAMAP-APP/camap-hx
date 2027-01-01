@@ -210,19 +210,15 @@ class Vendor extends Object {
 	}
 
 	/**
-	 * Un producteur désactivé passe en lecture seule pour son propriétaire (même règle que camap-ts).
+	 * La fiche d'un producteur désactivé passe en lecture seule (même règle que camap-ts).
 	 * Le super admin garde la main ; raison IncompleteLegalInfos : la fiche reste modifiable (SIRET).
 	 */
-	public function isLockedFor(user:db.User, allowProfileEdit:Bool):Bool {
+	public function isLockedFor(user:db.User):Bool {
 		if (this.disabled == null)
 			return false;
 		if (user.isAdmin())
 			return false;
-		if (this.user == null || this.user.id != user.id)
-			return false;
-		if (allowProfileEdit && this.disabled == DisabledReason.IncompleteLegalInfos)
-			return false;
-		return true;
+		return this.disabled != DisabledReason.IncompleteLegalInfos;
 	}
 
 	/**
