@@ -886,6 +886,29 @@ class SubscriptionService {
 	}
 
 	/**
+		When a distribution was merged into another one, its orders may have kept their own turn :
+		for each distribution and product, which baskets differ from the default order.
+	**/
+	static function getMergedOrdersTurns(subscription:db.Subscription, orders:Array<db.UserOrder>):Map<String, Array<Bool>> {
+		var turns = new Map<String, Array<Bool>>();
+		var defaultOrders = subscription.getDefaultOrders();
+		orders = orders.filter(o -> o.user2 != null && o.distribution != null && o.distribution.quantities > 1);
+		orders.sort((a, b) -> a.id - b.id);
+		for (order in orders) {
+			var defaultOrder = defaultOrders.find(o -> o.productId == order.product.id);
+			var isInvertedByDefault = defaultOrder != null && defaultOrder.invertSharedOrder == true;
+			var key = order.distribution.id + "-" + order.product.id;
+			if (!turns.exists(key))
+				turns.set(key, []);
+			// the baskets of a same member are in a single order
+			var basketsNb = defaultOrder != null && defaultOrder.quantity > 0 ? Math.round(order.quantity / defaultOrder.quantity) : 1;
+			for (i in 0...basketsNb)
+				turns.get(key).push(order.hasInvertSharedOrder() != isInvertedByDefault);
+		}
+		return turns;
+	}
+
+	/**
 		(re)create contract's recurrent orders.
 		If contract is CONST : recreate all orders, not possible if there is orders in the past
 		if contract is VAR : recreate all orders of future open distribs. 
@@ -898,6 +921,7 @@ class SubscriptionService {
 
 		// delete existing userOrders
 		var subscriptionAllOrders = getSubscriptionAllOrders(subscription);
+		var keptTurns = getMergedOrdersTurns(subscription, subscriptionAllOrders.array());
 		var now = Date.now().getTime();
 		for (order in subscriptionAllOrders) {
 			if (catalog.isVariableOrdersCatalog() && order.distribution.orderEndDate.getTime() < now) {
@@ -939,7 +963,9 @@ class SubscriptionService {
 					try {
 						// distributions can have multiple quantities in case another distribution was merged into this one
 						for (i in 0...distribution.quantities) {
-							newOrder = OrderService.make(subscription.user, order.quantity, product, distribution.id, false, subscription, user2, invert);
+							var turns = keptTurns.get(distribution.id + "-" + order.productId);
+							var invertThis = (invert == true) != (turns != null && turns[i] == true);
+							newOrder = OrderService.make(subscription.user, order.quantity, product, distribution.id, false, subscription, user2, invertThis);
 							if (newOrder != null)
 								orders.push(newOrder);
 						}

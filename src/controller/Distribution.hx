@@ -237,19 +237,6 @@ class Distribution extends Controller {
 	/**
 		Cancel a vendor participation to a multidistrib (delete a db.Distribution)
 	**/
-	function doDelete(d:db.Distribution) {
-		if (!app.user.isContractManager(d.catalog))
-			throw Error('/', t._("Forbidden action"));
-		var contractId = d.catalog.id;
-		try {
-			service.DistributionService.cancelParticipation(d, false);
-		} catch (e:tink.core.Error) {
-			throw Error("/contractAdmin/distributions/" + contractId, e.message);
-		}
-		throw Ok('/contractAdmin/distributions/${contractId}?_from=${app.params.get("_from")}&_to=${app.params.get("_to")}', "Ce producteur ne participe plus à la distribution");
-	}
-
-	// same as above but from distribution page
 	function doNotAttend(d:db.Distribution) {
 		if (!app.user.isContractManager(d.catalog))
 			throw Error('/distribution', t._("Forbidden action"));
@@ -348,8 +335,12 @@ class Distribution extends Controller {
 		if (d.catalog.isConstantOrdersCatalog()) {
 			text += "<li>Provoquer l'extension des souscriptions pour prendre en compte la nouvelle date tout en préservant le même nombre de distributions. Pensez à vérifier les souscriptions après avec effectué cette action.</li>";
 		}
-		text += "<li>Si le catalogue participe déjà à la distribution ciblée, <u>provoquer la combinaison des commandes des 2 distributions</u> et perturber les alternances d'utilisateurs partageant une souscription. <b>La combinaison des commandes sera <u>irréversible</u></b></li>";
+		text += "<li>Si le catalogue participe déjà à la distribution ciblée, <u>provoquer la combinaison des commandes des 2 distributions</u>. <b>La combinaison des commandes sera <u>irréversible</u></b></li>";
 		text += "</ul></div>";
+		var alternatingNb = service.TurnService.getAlternatingSubscriptions(d.catalog).length;
+		if (alternatingNb > 0) {
+			text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Des souscriptions de ce contrat sont alternées entre deux adhérents (" + alternatingNb + "). Si la nouvelle date dépasse une autre distribution du contrat, ou la rejoint, les paniers ne se suivent plus dans le même ordre : choisissez ci-dessous ce que deviennent leurs tours, et pensez à les prévenir.</div>";
+		}
 		view.text = text;
 
 		var form = new sugoi.form.Form("distribShifting");
@@ -363,6 +354,12 @@ class Distribution extends Controller {
 		var mds = mds.map(md -> return {label: view.hDate(md.getDate()) + (md.getDistributionForContract(d.catalog) == null ? "" : " (Combiner les commandes)"), value: md.id});
 		var e = new sugoi.form.elements.IntSelect("md", "Reporter la distribution au ", mds, d.multiDistrib.id);
 		form.addElement(e, 1);
+		if (alternatingNb > 0) {
+			form.addElement(new sugoi.form.elements.RadioGroup("turns", "Souscriptions alternées", [
+				{value: "keep", label: "Chaque adhérent garde ses paniers : seul le panier reporté change de date"},
+				{value: "alternate", label: "Alterner dans le nouvel ordre des dates : les tours et les montants dus peuvent changer"}
+			], "keep"), 2);
+		}
 
 		if (form.isValid()) {
 			var md:db.MultiDistrib = null;
@@ -379,7 +376,7 @@ class Distribution extends Controller {
 				md = db.MultiDistrib.manager.get(mdid);
 
 				// do not launch event, avoid notifs for now
-				d = DistributionService.shiftDistribution(d, md, false);
+				d = DistributionService.shiftDistribution(d, md, false, alternatingNb == 0 || form.getValueOf("turns") != "alternate");
 				
 			} catch (e:tink.core.Error) {
 				throw Error(sugoi.Web.getURI(), e.message);

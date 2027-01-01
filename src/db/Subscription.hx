@@ -44,12 +44,15 @@ class Subscription extends Object {
 
 	/**
 		get total cost of subscription orders
+		@param without a distribution to leave out
 	**/
-	public function getTotalPrice():Float {
+	public function getTotalPrice(?without:db.Distribution):Float {
 		if (this.id == null)
 			return 0;
 		var totalPrice:Float = 0;
 		for (order in db.UserOrder.manager.search($subscription == this, false)) {
+			if (without != null && order.distribution != null && order.distribution.id == without.id)
+				continue;
 			totalPrice += Formatting.roundTo(order.quantity * order.productPrice, 2);
 		}
 		return Formatting.roundTo(totalPrice, 2);
@@ -80,8 +83,9 @@ class Subscription extends Object {
 	/**
 		Get what each member owes and has paid, the holder first.
 		Same rules as SubscriptionSharesService.getShares() in camap-ts.
+		@param without a distribution to leave out, as if it had been removed
 	**/
-	public function getShares():Array<SubscriptionShare> {
+	public function getShares(?without:db.Distribution):Array<SubscriptionShare> {
 		if (this.id == null)
 			return [];
 
@@ -91,7 +95,7 @@ class Subscription extends Object {
 		var holderShare = newShare(user);
 		var shares = [holderShare];
 		if (!splitPayments) {
-			holderShare.ordersTotal = getTotalPrice();
+			holderShare.ordersTotal = getTotalPrice(without);
 			holderShare.paymentsTotal = getPaymentsTotal();
 		} else {
 			var getShare = function(member:db.User):SubscriptionShare {
@@ -105,7 +109,7 @@ class Subscription extends Object {
 			if (user2 != null)
 				getShare(user2);
 
-			for (order in getOrdersByMember())
+			for (order in getOrdersByMember(without))
 				getShare(order.member).ordersTotal += order.amount;
 			for (payment in db.Operation.manager.search($subscription == this && $type == Payment, null, false))
 				getShare(payment.user).paymentsTotal += Formatting.roundTo(payment.amount, 2);
@@ -123,13 +127,16 @@ class Subscription extends Object {
 		Get the amount of each order with the member who gets the basket.
 		Same rule as UserOrder.getWhosTurn(), with a single query for all the distributions.
 	**/
-	function getOrdersByMember():Array<{member:db.User, amount:Float}> {
+	function getOrdersByMember(?without:db.Distribution):Array<{member:db.User, amount:Float}> {
 		var orders = db.UserOrder.manager.search($subscription == this, false).array();
+		if (without != null)
+			orders = orders.filter(order -> order.distribution == null || order.distribution.id != without.id);
 		var distributionDates = new Array<Float>();
 		if (orders.exists(order -> order.user2 != null)) {
 			var catalogStartDate = catalog.startDate;
 			distributionDates = db.Distribution.manager.search($catalog == this.catalog && $date >= catalogStartDate, false)
 				.array()
+				.filter(d -> without == null || d.id != without.id)
 				.map(d -> d.date.getTime());
 		}
 		return orders.map(function(order) {
@@ -137,7 +144,8 @@ class Subscription extends Object {
 			if (order.user2 != null && order.distribution != null) {
 				var distributionDate = order.distribution.date.getTime();
 				var isEven = distributionDates.count(date -> date <= distributionDate) % 2 == 0;
-				if (isEven != order.hasInvertSharedOrder())
+				var isSecondMemberTurn = isEven != order.distribution.invertTurns;
+				if (isSecondMemberTurn != order.hasInvertSharedOrder())
 					member = order.user2;
 			}
 			return {member: member, amount: Formatting.roundTo(order.quantity * order.productPrice, 2)};

@@ -89,6 +89,8 @@ class OrderService
 		//cumulate quantities if there is a similar previous order
 		if (prevOrders.length > 0 && !product.multiWeight) {
 			for (prevOrder in prevOrders) {
+				// alternating subscription : after a merge of distributions, the baskets may go to different members
+				if (order.user2 != null && prevOrder.user2 != null && order.hasInvertSharedOrder() != prevOrder.hasInvertSharedOrder()) continue;
 				//if (!prevOrder.paid) {
 					order.quantity += prevOrder.quantity;
 					prevOrder.delete();

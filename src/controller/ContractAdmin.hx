@@ -931,66 +931,18 @@ class ContractAdmin extends Controller {
 	}
 
 	/**
-	 * Lists deliveries for this contract
+	 * Distributions of this contract (neo module : camap-ts catalogDistributions)
 	 */
 	@tpl("contractadmin/distributions.mtt")
-	function doDistributions(contract:db.Catalog, ?args:{?participateToAllDistributions:Bool}) {
+	function doDistributions(contract:db.Catalog) {
 		view.nav.push("distributions");
 		sendNav(contract);
 
 		if (!app.user.canManageContract(contract))
 			throw Error("/", t._("You do not have the authorization to manage this contract"));
 
-		var fromFirstDistrib = contract.firstDistrib != null ? contract.firstDistrib.distribStartDate : contract.startDate;
-		var toEndDate = contract.endDate;
-
-		// a timeframe that can be overriden by url params
-
-		var displayTimeframe = new tools.Timeframe(fromFirstDistrib, toEndDate);
-
-		if (toEndDate.getFullYear() > fromFirstDistrib.getFullYear() + 1) {
-			var toDisplayEndDate = new Date(fromFirstDistrib.getFullYear() + 1, fromFirstDistrib.getMonth(), fromFirstDistrib.getDate(), 0, 0, 0);
-			displayTimeframe = new tools.Timeframe(fromFirstDistrib, toDisplayEndDate);
-		}
-
-		// a timeframe that always match exactly the participation dates
-		var participationTimeframe = new tools.Timeframe(fromFirstDistrib, toEndDate, false);
-
-		if (args != null && args.participateToAllDistributions) {
-			var participatingMultidistribs = db.MultiDistrib.getFromTimeRange(contract.group, participationTimeframe.from, participationTimeframe.to);
-			for (d in participatingMultidistribs) {
-				if (d.getDistributionForContract(contract) == null) {
-					try {
-						service.DistributionService.participate(d, contract);
-					} catch (e:Error) {
-						app.session.addMessage(e.message, true);
-					}
-				}
-			}
-			app.session.addMessage('${contract.vendor.name} participe maintenant à toutes les distributions du ${Formatting.dDate(participationTimeframe.from)} au ${Formatting.dDate(participationTimeframe.to)}');
-		}
-
-		var displayedMultidistribs = db.MultiDistrib.getFromTimeRange(contract.group, displayTimeframe.from, displayTimeframe.to, false);
-		view.multidistribs = displayedMultidistribs;
 		view.c = contract;
-		view.contract = contract;
-		view.timeframe = displayTimeframe;
-		view.participationTimeframe = participationTimeframe;
-	}
-
-	function doParticipate(md:db.MultiDistrib, contract:db.Catalog) {
-		if (!app.user.canManageContract(contract) || md.group.id != contract.group.id)
-			throw Error("/", t._("You do not have the authorization to manage this contract"));
-
-		var timeframe = '_from=${app.params.get("_from")}&_to=${app.params.get("_to")}';
-
-		try {
-			service.DistributionService.participate(md, contract);
-		} catch (e:tink.core.Error) {
-			throw Error('/contractAdmin/distributions/${contract.id}?${timeframe}', e.message);
-		}
-
-		throw Ok('/contractAdmin/distributions/${contract.id}?${timeframe}', t._("Distribution date added"));
+		view.args = {catalogId: contract.id};
 	}
 
 	@tpl("contractadmin/view.mtt")

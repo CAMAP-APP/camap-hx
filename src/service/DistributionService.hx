@@ -215,6 +215,11 @@ class DistributionService
 
 		checkMultiDistrib(md);
 
+		// alternating subscriptions : a date that moves after another one does not change the turns
+		var turnsByCatalog = [for (d in md.getDistributions())
+			if (TurnService.getAlternatingSubscriptions(d.catalog).length > 0) {catalog: d.catalog, turns: TurnService.getTurns(d.catalog)}
+		];
+
 		//update related distributions
 		for( d in md.getDistributions()){
 			d.lock();
@@ -244,6 +249,9 @@ class DistributionService
 			d.update();
 		}
 
+		for (former in turnsByCatalog)
+			TurnService.keepTurns(former.catalog, former.turns);
+
 		return md;
 	}
 
@@ -253,6 +261,14 @@ class DistributionService
 	public static function deleteMd(md:db.MultiDistrib){
 		var t = sugoi.i18n.Locale.texts;
 		md.lock();
+
+		if (md.distribStartDate.getTime() < Date.now().getTime()) {
+			throw new Error("Vous ne pouvez pas supprimer une distribution passée.");
+		}
+		//all the checks first : nothing is deleted if one of them fails
+		for(d in md.getDistributions()){
+			checkCancelParticipation(d);
+		}
 
 		App.current.event(PreDeleteMultiDistrib(md));
 
@@ -285,13 +301,11 @@ class DistributionService
 			}
 		}
 
-		if(db.Subscription.manager.count( $catalogId == catalog.id ) > 0){
-			if( catalog.isConstantOrdersCatalog() ) {
-				throw new Error("Vous ne pouvez pas participer à cette distribution car il y a déjà des souscriptions. Vous devez maintenir le même nombre de distributions dans les souscriptions des adhérents.");
-			} else {
-				App.current.session.addMessage( "Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous créez des distributions supplémentaires, le montant à payer va varier." , true);
-			}
-		}			
+		// each date costs something to the members. A minimum over the duration of the contract does not change with a new date
+		if ((catalog.isConstantOrdersCatalog() || catalog.distribMinOrdersTotal > 0)
+			&& db.Subscription.manager.count($catalogId == catalog.id) > 0) {
+			throw new Error("Vous ne pouvez pas participer à cette distribution car il y a déjà des souscriptions : cela augmenterait l'engagement des adhérents sans leur accord.");
+		}
 
 		md.deleteProductsExcerpt();
 
@@ -405,8 +419,9 @@ class DistributionService
 
 	/**
 		shift a distribution 
+		@param keepTurns if false, the alternating subscriptions take turns again in the new order of the dates
 	**/
-	public static function shiftDistribution(d:db.Distribution,newMd:db.MultiDistrib,dispatchEvent:Bool){
+	public static function shiftDistribution(d:db.Distribution,newMd:db.MultiDistrib,dispatchEvent:Bool,?keepTurns=true){
 
 		//We prevent others from modifying it
 		var t = sugoi.i18n.Locale.texts;
@@ -428,6 +443,13 @@ class DistributionService
 		var existingDistribution = newMd.getDistributionForContract(d.catalog);
 		var orders = d.getOrders();
 
+		var catalog = d.catalog;
+		var alternatingSubscriptions = TurnService.getAlternatingSubscriptions(catalog);
+		var sharesBefore = alternatingSubscriptions.map(s -> s.getShares());
+		var turns = TurnService.getTurns(catalog);
+		var movedTurn = turns.get(d.id);
+		var firstDate = d.date.getTime() < newMd.distribStartDate.getTime() ? d.date : newMd.distribStartDate;
+
 		if (existingDistribution != null){
 			// already participate: merge orders
 			for (order in orders) {
@@ -440,10 +462,13 @@ class DistributionService
 				order.distribution = existingDistribution;
 				order.update();
 			}
+			var quantities = d.quantities;
 			d.lock();
 			d.delete();
 			d = existingDistribution;
-			d.quantities ++;
+			d.lock();
+			d.quantities += quantities;
+			d.update();
 		} else {
 			// no existing distribution, move the current one to the new multidistrib
 			d.lock();
@@ -546,6 +571,35 @@ class DistributionService
 
 		checkDistrib(d);
 
+		if (alternatingSubscriptions.length > 0) {
+			if (keepTurns) {
+				TurnService.keepTurns(catalog, turns);
+				// orders merged into a distribution with another turn
+				if (movedTurn != turns.get(d.id)) {
+					for (order in orders) {
+						if (order.user2 == null)
+							continue;
+						order.lock();
+						if (order.hasInvertSharedOrder())
+							order.flags.unset(InvertSharedOrder);
+						else
+							order.flags.set(InvertSharedOrder);
+						order.update();
+					}
+				}
+			} else {
+				TurnService.alternateFrom(catalog, turns, firstDate);
+			}
+
+			for (i in 0...alternatingSubscriptions.length) {
+				var subscription = alternatingSubscriptions[i];
+				var member = findOverpaid(sharesBefore[i], subscription.getShares());
+				if (member != null)
+					throw new Error('Vous ne pouvez pas reprendre l\'alternance dans le nouvel ordre des dates : ${member.getName()} aurait payé plus que le montant de sa part. Choisissez plutôt que chaque adhérent garde ses paniers.');
+				SubscriptionService.createOrUpdateTotalOperation(subscription);
+			}
+		}
+
 		if(dispatchEvent) App.current.event(EditDistrib(d));
 
 		return d;
@@ -553,46 +607,67 @@ class DistributionService
 
 
 	/**
-	 *  Checks whether there are orders with non zero quantity for non amap contract
-	 *  @param d - 
-	 *  @return Bool
-	 */
-	public static function canDelete(d:db.Distribution):Bool{
-
-		if (d.catalog.type == db.Catalog.TYPE_CONSTORDERS) {
-			return db.Distribution.manager.count( $catalog == d.catalog && $date < Date.now() ) == 0;
+		Nobody may have paid more than their orders once this distribution is removed.
+	**/
+	static function checkNoRefund(d:db.Distribution, subscriptions:Array<db.Subscription>):Void {
+		for (subscription in subscriptions) {
+			var before = subscription.getShares();
+			var member = findOverpaid(before, subscription.getShares(d));
+			if (member != null)
+				throw new Error('Vous ne pouvez pas annuler cette distribution : ${member.getName()} aurait payé plus que le montant de sa souscription. Vous pouvez cependant la reporter, avec le bouton "Dates".');
 		}
-		
-		var quantity = 0.0;
-		for ( order in d.getOrders() ){
-			quantity += order.quantity;
-		}
-		return quantity == 0.0;
-		
 	}
 
+	/**
+		First member who has now paid more than their orders
+	**/
+	static function findOverpaid(before:Array<SubscriptionShare>, after:Array<SubscriptionShare>):Null<db.User> {
+		for (share in after) {
+			var previous = before.find(s -> s.user.id == share.user.id);
+			if (share.balance > 0 && (previous == null || share.balance > previous.balance))
+				return share.user;
+		}
+		return null;
+	}
+
+	/**
+		The turns of alternating subscriptions depend on the number of previous distributions : only the last ones can be removed
+	**/
+	static function checkTurns(d:db.Distribution):Void {
+		var catalog = d.catalog;
+		var date = d.date;
+		var id = d.id;
+		if (TurnService.getAlternatingSubscriptions(catalog).length == 0
+			|| db.Distribution.manager.count($catalog == catalog && $date >= date && $id != id) == 0)
+			return;
+		throw new Error('Vous ne pouvez pas annuler cette distribution : ${catalog.name} a des souscriptions alternées entre deux adhérents, dont les tours seraient inversés pour les distributions suivantes. Vous pouvez cependant la reporter, avec le bouton "Dates".');
+	}
+
+	/**
+		Checks that the participation of a farmer can be cancelled.
+		Same rules in camap-ts : CatalogDistributionsService
+	**/
+	static function checkCancelParticipation(d:db.Distribution):Void {
+		if (d.multiDistrib.distribStartDate.getTime() < Date.now().getTime()) {
+			throw new Error("Vous ne pouvez pas annuler une distribution passée.");
+		}
+
+		checkTurns(d);
+		checkNoRefund(d, db.Subscription.manager.search($catalog == d.catalog).array());
+	}
 
 	/**
 	 *  Cancel participation of a farmer to a multidistrib
 	 */
 	public static function cancelParticipation(d:db.Distribution,?dispatchEvent=true) {
-		var t = sugoi.i18n.Locale.texts;
-		
-		if( d.catalog.type==db.Catalog.TYPE_CONSTORDERS || d.catalog.distribMinOrdersTotal>0 ) {
-			//if there is at least one validated subscription, cancelation is not possible
-			var subscriptions = db.Subscription.manager.search( $catalog == d.catalog );
-			if( subscriptions.count( s -> s.paid() ) > 0) {
-				throw new Error("Vous ne pouvez pas annuler cette distribution car il y a déjà des souscriptions payées. Vous pouvez cependant décaler cette distribution en fin de contrat afin de maintenir le même nombre dans les souscriptions des adhérents. Pour décaler une distribution, cliquez sur le bouton \"Dates\".");
-			} else if( subscriptions.length > 0 ) {
-				App.current.session.addMessage( "Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous supprimez des distributions, le montant à payer va varier." , true);
-			}
-		}
+		checkCancelParticipation(d);
 
-		if ( !canDelete(d) ) {
-			if (d.catalog.type == db.Catalog.TYPE_CONSTORDERS) {
-				throw new Error("Vous ne pouvez pas supprimer cette participation car au moins une distribution de ce contrat a déjà eu lieu.");
-			}
-			throw new Error(t._("Deletion not possible: orders are recorded for ::vendorName:: on ::date::.",{vendorName:d.catalog.vendor.name,date:Formatting.hDate(d.date)}));
+		var subscriptions = db.Subscription.manager.search($catalog == d.catalog).array();
+		// the turns of the members who share the payments may change even without any order
+		var changedSubscriptions = subscriptions.filter(s -> s.splitPayments
+			|| db.UserOrder.manager.count($subscription == s && $distribution == d) > 0);
+		if (subscriptions.length > 0) {
+			App.current.session.addMessage("Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous supprimez des distributions, le montant à payer va varier.", true);
 		}
 
 		var contract = d.catalog;
@@ -626,7 +701,46 @@ class DistributionService
 
 		d.multiDistrib.deleteProductsExcerpt();
 
+		if (subscriptions.length > 0) {
+			reduceMinimum(contract);
+		}
+		var distributionId = d.id;
 		d.delete();
+
+		for (subscription in subscriptions) {
+			removeAbsence(subscription, distributionId);
+		}
+		for (subscription in changedSubscriptions) {
+			SubscriptionService.createOrUpdateTotalOperation(subscription);
+		}
+	}
+
+	/**
+		The minimum over the duration of the contract follows the number of distributions, one of which is about to be deleted
+	**/
+	static function reduceMinimum(catalog:db.Catalog):Void {
+		if (!catalog.isVariableOrdersCatalog() || !(catalog.catalogMinOrdersTotal > 0))
+			return;
+		catalog.lock();
+		var distributionsNb = db.Distribution.manager.count($catalog == catalog);
+		if (distributionsNb < 2)
+			return;
+		var before = catalog.catalogMinOrdersTotal;
+		catalog.catalogMinOrdersTotal = Formatting.roundTo(before * (distributionsNb - 1) / distributionsNb, 2);
+		catalog.update();
+		App.current.session.addMessage('${catalog.name} : le minimum de commandes sur la durée du contrat passe de ${before} € à ${catalog.catalogMinOrdersTotal} €, en proportion des distributions restantes.');
+	}
+
+	static function removeAbsence(subscription:db.Subscription, distributionId:Int):Void {
+		if (subscription.absentDistribIds == null)
+			return;
+		var ids = subscription.absentDistribIds.split(",");
+		var keptIds = ids.filter(id -> Std.parseInt(id) != distributionId);
+		if (keptIds.length == ids.length)
+			return;
+		subscription.lock();
+		subscription.absentDistribIds = keptIds.length == 0 ? null : keptIds.join(",");
+		subscription.update();
 	}
 
 	/**

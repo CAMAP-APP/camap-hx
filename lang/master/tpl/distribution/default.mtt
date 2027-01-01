@@ -122,7 +122,7 @@
 				<a href="/distribution/editMd/::d.id::" class="btn btn-default btn-sm">
 					<i class="icon icon-edit"></i> Modifier
 				</a>
-				<a href="/distribution/deleteMd/::d.id::?token=::token::" class="btn btn-default btn-sm">
+				<a href="/distribution/deleteMd/::d.id::?token=::token::" $$confirm(Supprimer cette distribution pour tous les producteurs ? Les commandes pour cette date seront supprimées.) class="btn btn-default btn-sm">
 					<i class="icon icon-delete"></i> Suppr.
 				</a>
 				
@@ -315,7 +315,7 @@
 									</ul>
 								</div>
 
-								<a href="/distribution/notAttend/::dist.id::" class="btn btn-default btn-sm">
+								<a href="/distribution/notAttend/::dist.id::" $$confirm(Retirer ce producteur de cette distribution ? Ses commandes pour cette date seront supprimées. Si le contrat a des souscriptions il ne sera plus possible de remettre cette date.) class="btn btn-default btn-sm">
 									<i class="icon icon-delete"></i> Ne participe plus
 								</a>
 							</div>
@@ -377,7 +377,7 @@
 									</ul>
 								</div>
 
-								<a href="/distribution/notAttend/::dist.id::" class="btn btn-default btn-sm">
+								<a href="/distribution/notAttend/::dist.id::" $$confirm(Retirer ce producteur de cette distribution ? Ses commandes pour cette date seront supprimées. Si le contrat a des souscriptions et un minimum de commande par distribution il ne sera plus possible de remettre cette date.) class="btn btn-default btn-sm">
 									<i class="icon icon-delete"></i> Ne participe plus
 								</a>
 
