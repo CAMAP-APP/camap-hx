@@ -32,10 +32,6 @@ class Api extends Controller
 		d.dispatch(new controller.api.Distributions());
 	}	
 
-	public function doPlaces(d:haxe.web.Dispatch, place: db.Place) {
-		d.dispatch(new controller.api.Places(place));
-	}
-
 	public function doCatalog(d:haxe.web.Dispatch) {
 		d.dispatch(new controller.api.Catalog());
 	}
