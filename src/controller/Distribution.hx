@@ -328,10 +328,22 @@ class Distribution extends Controller {
 			throw Error('/', t._('Forbidden action'));
 		var contract = d.catalog;
 
-		var text = "Si la date à laquelle vous souhaitez reporter la distribution n'est pas dans la liste, créez la dans l'onglet \"Distributions\".";
+		view.title = "Reporter la distribution de " + contract.vendor.name + ", initialement prévue le " + view.dDate(d.date);
+
+		// only the dates of the contract (https://mantisbt.amap44.org/view.php?id=373)
+		var now = Date.now();
+		var from = contract.startDate.getTime() > now.getTime() ? contract.startDate : now;
+		var mds = db.MultiDistrib.getFromTimeRange(contract.group, from, contract.endDate).filter(md -> return md.id != d.multiDistrib.id);
+
+		var text = "Seules les distributions à venir comprises entre le début et la fin du contrat (du " + view.dDate(contract.startDate) + " au " + view.dDate(contract.endDate) + ") sont proposées.<br/>";
+		text += "Pour reporter plus tard, modifiez d'abord la <a href='/contractAdmin/edit/" + contract.id + "'>date de fin du contrat</a>. Si la date souhaitée est dans cette période sans être dans la liste, créez-la dans l'onglet « Distributions ».";
+		if (mds.length == 0) {
+			view.text = text + "<div class='alert alert-warning'><i class='icon icon-info'></i> Aucune autre distribution n'est disponible dans cette période.</div>";
+			view.form = "";
+			return;
+		}
 		text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Attention, reporter une distribution peut... :<ul>";
 		text += "<li>Provoquer une renumérotation des paniers de la distribution cible.</li>";
-		text += "<li>Provoquer la modification de la date de fin du catalogue/contrat pour prendre en compte la nouvelle date.</li>";
 		if (d.catalog.isConstantOrdersCatalog()) {
 			text += "<li>Provoquer l'extension des souscriptions pour prendre en compte la nouvelle date tout en préservant le même nombre de distributions. Pensez à vérifier les souscriptions après avec effectué cette action.</li>";
 		}
@@ -351,13 +363,8 @@ class Distribution extends Controller {
 		var form = new sugoi.form.Form("distribShifting");
 
 		// date
-		var from = Date.now();
-		var to = DateTools.delta(d.catalog.endDate, 1000.0 * 60 * 60 * 24 * 30.5 * 6); // $to is 6 month after the end of catalog
-		var mds = db.MultiDistrib.getFromTimeRange(d.catalog.group, from, to);
-		// remove the current one
-		mds = mds.filter(md -> return md.id != d.multiDistrib.id);
-		var mds = mds.map(md -> return {label: view.hDate(md.getDate()) + (md.getDistributionForContract(d.catalog) == null ? "" : " (Combiner les commandes)"), value: md.id});
-		var e = new sugoi.form.elements.IntSelect("md", "Reporter la distribution au ", mds, d.multiDistrib.id);
+		var options = mds.map(md -> return {label: view.hDate(md.getDate()) + (md.getDistributionForContract(d.catalog) == null ? "" : " (Combiner les commandes)"), value: md.id});
+		var e = new sugoi.form.elements.IntSelect("md", "Reporter la distribution au ", options, d.multiDistrib.id);
 		form.addElement(e, 1);
 		if (alternatingNb > 0) {
 			form.addElement(new sugoi.form.elements.RadioGroup("turns", "Souscriptions alternées", [
@@ -397,7 +404,6 @@ class Distribution extends Controller {
 		}
 
 		view.form = form;
-		view.title = "Reporter la distribution de " + d.catalog.vendor.name + ", initialement prévue le " + view.dDate(d.date);
 	}
 
 	@tpl('form.mtt')

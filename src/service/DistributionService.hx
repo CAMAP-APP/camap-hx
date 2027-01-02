@@ -434,7 +434,8 @@ class DistributionService
 
 		//Chek that the new date is between catalog.startDate and catalog.endDate
 		// https://mantisbt.amap44.org/view.php?id=217
-		if (newMd.distribStartDate.getTime() < d.catalog.startDate.getTime() || newMd.distribEndDate.getTime() > d.catalog.endDate.getTime()) {
+		if (newMd.distribStartDate.getTime() < DateTool.setHourMinute(d.catalog.startDate, 0, 0).getTime()
+			|| newMd.distribStartDate.getTime() > DateTool.setHourMinute(d.catalog.endDate, 23, 59).getTime()) {
 			throw new Error(t._("The new distribution date is not between the catalog start and end date."));
 		}
 
@@ -543,14 +544,6 @@ class DistributionService
 		//renumbering baskets
 		for( b in newMd.getBaskets()){
 			b.renumber();
-		}
-
-		//extends contract if needed
-		if( newMd.distribStartDate.getTime() > d.catalog.endDate.getTime() ){
-			var catalog = d.catalog;
-			catalog.lock();
-			catalog.endDate = newMd.distribStartDate;
-			catalog.update();
 		}
 
 		//extends subscriptions
