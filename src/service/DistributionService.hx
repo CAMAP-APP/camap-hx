@@ -508,8 +508,9 @@ class DistributionService
 			// no existing distribution, move the current one to the new multidistrib
 			d.lock();
 
-			//set new multidistrib, and new dates
+			//set new multidistrib, its place and its dates
 			d.multiDistrib = newMd;
+			d.place = newMd.place;
 			d.date = newMd.distribStartDate;
 			d.end = newMd.distribEndDate;
 			d.orderStartDate = newMd.orderStartDate;
