@@ -48,7 +48,7 @@ class TurnMailService {
 		].map(function(pair) {
 			var share = subscription.splitPayments ? shares.find(s -> s.user.id == pair.member.id) : null;
 			var text = getText(subscription.catalog, pair.member, pair.mate, upcoming, share, oldDate, newDate);
-			return {member: pair.member, isSent: send(subscription.catalog, pair.member, text)};
+			return {member: pair.member, isSent: send(subscription.catalog, pair.member, '${subscription.catalog.name} : vos tours de panier ont changé', text)};
 		});
 	}
 
@@ -62,9 +62,13 @@ class TurnMailService {
 		text += '<p><b>Paniers de $mateName :</b></p>' + getList(upcoming, mate);
 		if (share != null)
 			text += '<p>Le total de vos paniers sur ce contrat est maintenant de ${formatAmount(share.ordersTotal)}, dont ${formatAmount(share.paymentsTotal)} déjà payés.</p>';
-		if (catalog.contact != null)
-			text += '<p>Une question ? Contactez ${catalog.contact.getName().htmlEscape()} : ${catalog.contact.email.htmlEscape()}</p>';
-		return text;
+		return text + getContactText(catalog);
+	}
+
+	public static function getContactText(catalog:db.Catalog):String {
+		if (catalog.contact == null)
+			return "";
+		return '<p>Une question ? Contactez ${catalog.contact.getName().htmlEscape()} : ${catalog.contact.email.htmlEscape()}</p>';
 	}
 
 	static function getList(baskets:Array<Basket>, member:db.User):String {
@@ -77,14 +81,14 @@ class TurnMailService {
 		return dates.length == 0 ? "<p>Aucun</p>" : "<ul>" + dates.map(date -> '<li>$date</li>').join("") + "</ul>";
 	}
 
-	static function formatAmount(amount:Float):String {
+	public static function formatAmount(amount:Float):String {
 		return Std.string(Formatting.roundTo(amount, 2)).replace(".", ",") + " €";
 	}
 
 	/**
 		An invalid address must not prevent the distribution from being postponed.
 	**/
-	static function send(catalog:db.Catalog, member:db.User, text:String):Bool {
+	public static function send(catalog:db.Catalog, member:db.User, subject:String, text:String):Bool {
 		if (!Mail.isValid(member.email))
 			return false;
 		var mail = new Mail();
@@ -93,7 +97,7 @@ class TurnMailService {
 			mail.addRecipient(member.email2);
 		if (catalog.contact != null && Mail.isValid(catalog.contact.email))
 			mail.setReplyTo(catalog.contact.email, catalog.contact.getName());
-		mail.setSubject('${catalog.name} : vos tours de panier ont changé');
+		mail.setSubject(subject);
 		mail.setHtmlBody(App.current.processTemplate("mail/message.mtt", {text: text, group: catalog.group}));
 		App.sendMail(mail, catalog.group);
 		return true;

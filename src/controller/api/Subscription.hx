@@ -239,6 +239,7 @@ class Subscription extends Controller {
 			shareOwner: sub.splitPayments && sub.user2 != null ? {firstName: share.user.firstName, lastName: share.user.lastName} : null,
 			distributions: distributionsWithOrders2,
 			absentDistribIds: sub.getAbsentDistribIds(),
+			partlyAbsentDistribIds: sub.getPartlyAbsentDistribIds(),
 			defaultOrder: sub.getDefaultOrders(),
 			minSubscriptionOrder: minSubscriptionOrder,
 			canEdit: canEdit,

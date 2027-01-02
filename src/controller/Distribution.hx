@@ -348,16 +348,52 @@ class Distribution extends Controller {
 			text += "<li>Provoquer l'extension des souscriptions pour prendre en compte la nouvelle date tout en préservant le même nombre de distributions. Pensez à vérifier les souscriptions après avec effectué cette action.</li>";
 		}
 		text += "<li>Si le catalogue participe déjà à la distribution ciblée, <u>provoquer la combinaison des commandes des 2 distributions</u>. <b>La combinaison des commandes sera <u>irréversible</u></b></li>";
+		if (contract.hasAbsencesManagement())
+			text += "<li>Annuler le panier reporté des adhérents absents à la nouvelle date. Le report est refusé si l'un d'eux se retrouve à avoir payé plus que ses commandes.</li>";
 		text += "</ul></div>";
+		// names of the members who are absent, by date
+		var orders = d.getOrders().array();
+		var absentNames = new haxe.DynamicAccess<String>();
+		for (md in mds) {
+			var target = md.getDistributionForContract(contract);
+			var subscriptions = target == null ? [] : DistributionService.getAbsentSubscriptions(orders, target);
+			if (subscriptions.length > 0)
+				absentNames.set(Std.string(md.id), subscriptions.map(s -> s.user.getName() + (s.user2 == null ? "" : " / " + s.user2.getName())).join(", "));
+		}
 		var alternatingNb = service.TurnService.getAlternatingSubscriptions(d.catalog).length;
 		if (alternatingNb > 0) {
 			text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Des souscriptions de ce contrat sont alternées entre deux adhérents (" + alternatingNb + "). Si la nouvelle date dépasse une autre distribution du contrat, ou la rejoint, les paniers ne se suivent plus dans le même ordre : choisissez ci-dessous ce que deviennent leurs tours.<br/>Si vous choisissez « Alterner », <b>un mail est envoyé automatiquement aux adhérents dont les tours changent</b>, avec leurs nouvelles dates. Sinon, pensez à prévenir ceux dont le panier est reporté.</div>";
-			text += "<script>document.addEventListener('submit', function (e) {
-				var turns = document.querySelector('input[name=distribShifting_turns]:checked');
-				if (e.target.id === 'distribShifting' && turns && turns.value === 'alternate'
-					&& !confirm('Les tours des souscriptions alternées peuvent changer. Un mail sera envoyé automatiquement aux adhérents concernés, avec leurs nouvelles dates.\\n\\nReporter la distribution ?')) e.preventDefault();
-			});</script>";
 		}
+		text += "<script>(function () {
+			var absentNames = " + StringTools.replace(haxe.Json.stringify(absentNames), "<", "\\u003c") + ";
+			var getAbsentText = function () {
+				var select = document.querySelector('select[name=distribShifting_md]');
+				var names = select && absentNames[select.value];
+				return names ? 'Des adhérents sont absents à cette date : ' + names + '. Leur panier reporté sera annulé, et un mail leur sera envoyé automatiquement.' : '';
+			};
+			document.addEventListener('DOMContentLoaded', function () {
+				var select = document.querySelector('select[name=distribShifting_md]');
+				var warning = document.createElement('div');
+				warning.id = 'absentMembers';
+				warning.className = 'alert alert-warning';
+				warning.style.marginTop = '8px';
+				var update = function () {
+					warning.textContent = getAbsentText();
+					warning.style.display = warning.textContent ? '' : 'none';
+				};
+				select.parentNode.appendChild(warning);
+				select.addEventListener('change', update);
+				update();
+			});
+			document.addEventListener('submit', function (e) {
+				if (e.target.id !== 'distribShifting') return;
+				var turns = document.querySelector('input[name=distribShifting_turns]:checked');
+				var messages = [getAbsentText()];
+				if (turns && turns.value === 'alternate') messages.push('Les tours des souscriptions alternées peuvent changer. Un mail sera envoyé automatiquement aux adhérents concernés, avec leurs nouvelles dates.');
+				messages = messages.filter(Boolean);
+				if (messages.length && !confirm(messages.join('\\n\\n') + '\\n\\nReporter la distribution ?')) e.preventDefault();
+			});
+		})();</script>";
 		view.text = text;
 
 		var form = new sugoi.form.Form("distribShifting");

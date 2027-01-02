@@ -252,7 +252,8 @@ class Subscription extends Object {
 	public function getAbsentDistribIds():Array<Int> {
 		if (this.absentDistribIds == null)
 			return [];
-		var distribIds:Array<Int> = this.absentDistribIds.split(',').map(Std.parseInt);
+		// a distribution may have been deleted since, when it was merged into another one
+		var distribIds:Array<Int> = this.absentDistribIds.split(',').map(Std.parseInt).filter(id -> db.Distribution.manager.get(id, false) != null);
 		if (distribIds.length > catalog.absentDistribsMaxNb) {
 			// shorten list
 			distribIds = distribIds.slice(0, catalog.absentDistribsMaxNb);
@@ -262,13 +263,43 @@ class Subscription extends Object {
 	}
 
 	/**
-		get subscription absence distribs
+		Number of absences at a distribution. When distributions are merged, the absences follow them :
+		each occurrence of the id is an absence for one of the baskets of this distribution.
+	**/
+	public function getAbsencesNbAt(distribution:db.Distribution):Int {
+		return getAbsentDistribIds().count(id -> id == distribution.id);
+	}
+
+	/**
+		Is there no basket at all at this distribution because of an absence ?
+	**/
+	public function isAbsentAt(distribution:db.Distribution):Bool {
+		var absencesNb = getAbsencesNbAt(distribution);
+		if (absencesNb == 0)
+			return false;
+		if (absencesNb >= distribution.quantities)
+			return true;
+		return !db.UserOrder.manager.search($subscription == this && $distribution == distribution, false).exists(order -> order.quantity > 0);
+	}
+
+	/**
+		get the distribs without any basket because of an absence
 	**/
 	public function getAbsentDistribs():Array<db.Distribution> {
 		var absentDistribIds = getAbsentDistribIds();
-		if (absentDistribIds == null)
+		if (absentDistribIds.length == 0)
 			return [];
-		return db.Distribution.manager.search($id in absentDistribIds, false).array();
+		return db.Distribution.manager.search($id in absentDistribIds, false).array().filter(isAbsentAt);
+	}
+
+	/**
+		get the distribs with an absence and a basket anyway, since another distribution was merged into them
+	**/
+	public function getPartlyAbsentDistribIds():Array<Int> {
+		var absentDistribIds = getAbsentDistribIds();
+		if (absentDistribIds.length == 0)
+			return [];
+		return db.Distribution.manager.search($id in absentDistribIds, false).array().filter(d -> !isAbsentAt(d)).map(d -> d.id);
 	}
 
 	/**
@@ -281,13 +312,18 @@ class Subscription extends Object {
 		// get all subscription distribs
 		// keep only the distributions with no orders shifted from other distributions ($quantities == 1).
 		// this is because the user would be absent on a distrib with multiple orders to retrieve: it would change de subscription content.
-		var subDistributions = db.Distribution.manager.search($catalog == this.catalog && $date >= this.startDate && $end <= this.endDate && $quantities == 1,
-			{orderBy: date}, false);
+		// an absence chosen before another distribution was shifted there remains valid
+		var absentDistribIds = getAbsentDistribIds();
+		var subDistributions = db.Distribution.manager.search($catalog == this.catalog && $date >= this.startDate && $end <= this.endDate,
+			{orderBy: date}, false).filter(d -> d.quantities == 1 || absentDistribIds.has(d.id));
 
 		// keep only those who are in the absence period
 		var out = [];
 		for (d in subDistributions) {
-			if (this.catalog.absencesStartDate.getTime() <= d.date.getTime()
+			if (absentDistribIds.has(d.id)) {
+				// the distribution may have been shifted out of this period
+				out.push(d);
+			} else if (this.catalog.absencesStartDate.getTime() <= d.date.getTime()
 				&& d.date.getTime() <= this.catalog.absencesEndDate.getTime()) {
 				out.push(d);
 			}

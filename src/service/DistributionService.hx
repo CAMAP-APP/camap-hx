@@ -6,6 +6,7 @@ import db.VolunteerRole;
 import service.PaymentService.PaymentContext;
 import tink.core.Error;
 
+using Lambda;
 using tools.DateTool;
 
 /**
@@ -418,6 +419,22 @@ class DistributionService
 	}
 
 	/**
+		Subscriptions with a basket in a distribution, whose members are absent on the date it would be shifted to
+		@param orders orders of the distribution
+	**/
+	public static function getAbsentSubscriptions(orders:Array<db.UserOrder>, target:db.Distribution):Array<db.Subscription> {
+		var subscriptions = new Array<db.Subscription>();
+		for (order in orders) {
+			var subscription = order.subscription;
+			if (subscription == null || !(order.quantity > 0) || subscriptions.exists(s -> s.id == subscription.id))
+				continue;
+			if (subscription.isAbsentAt(target))
+				subscriptions.push(subscription);
+		}
+		return subscriptions;
+	}
+
+	/**
 		shift a distribution 
 		@param keepTurns if false, the alternating subscriptions take turns again in the new order of the dates,
 		and the members whose turns have changed receive a mail
@@ -443,7 +460,18 @@ class DistributionService
 
 		//check that the vendor does not already participate
 		var existingDistribution = newMd.getDistributionForContract(d.catalog);
-		var orders = d.getOrders();
+		var orders = d.getOrders().array();
+
+		// the postponed baskets of the absent members are cancelled : https://mantisbt.amap44.org/view.php?id=247
+		var absentSubscriptions = existingDistribution == null ? [] : getAbsentSubscriptions(orders, existingDistribution);
+		var isCancelled = function(order:db.UserOrder):Bool {
+			return order.subscription != null && absentSubscriptions.exists(s -> s.id == order.subscription.id);
+		}
+		var absentSharesBefore = absentSubscriptions.map(s -> s.getShares());
+		var cancelledBaskets = absentSubscriptions.map(function(s) {
+			var order = orders.find(o -> o.quantity > 0 && o.subscription != null && o.subscription.id == s.id);
+			return {subscription: s, member: order.user2 != null && order.getWhosTurn(d) ? order.user2 : order.user};
+		});
 
 		var catalog = d.catalog;
 		var alternatingSubscriptions = TurnService.getAlternatingSubscriptions(catalog);
@@ -456,19 +484,22 @@ class DistributionService
 
 		if (existingDistribution != null){
 			// already participate: merge orders
+			for (order in orders.filter(isCancelled)) {
+				order.lock();
+				order.delete();
+			}
+			orders = orders.filter(order -> !isCancelled(order));
 			for (order in orders) {
 				order.lock();
-				var absentDistribIds = order.subscription.getAbsentDistribIds();
-				if (absentDistribIds.has(existingDistribution.id) && !absentDistribIds.has(d.id)) {
-					// user subscribed to source distribution but is not available at relocation time => stop the operation.
-					throw new Error(t._("Une souscription de cette distribution est absent à la date de cette nouvelle distribution. Impossible de réaliser l'opération car cela modifierait l'engagement."));
-				}
 				order.distribution = existingDistribution;
 				order.update();
 			}
 			var quantities = d.quantities;
+			var distributionId = d.id;
 			d.lock();
 			d.delete();
+			for (subscription in db.Subscription.manager.search($catalog == catalog))
+				moveAbsence(subscription, distributionId, existingDistribution.id);
 			d = existingDistribution;
 			d.lock();
 			d.quantities += quantities;
@@ -586,7 +617,16 @@ class DistributionService
 			} else {
 				TurnService.alternateFrom(catalog, turns, firstDate);
 			}
+		}
 
+		// once the turns are up to date
+		var overpaidMembers = [for (i in 0...absentSubscriptions.length) findOverpaid(absentSharesBefore[i], absentSubscriptions[i].getShares())].filter(m -> m != null);
+		if (overpaidMembers.length > 0)
+			throw new Error('Report impossible à cette date : des adhérents y sont absents, et une fois leur panier du ${Formatting.dDate(oldDate)} annulé, ils auraient payé plus que le montant de leurs commandes (${overpaidMembers.map(m -> m.getName()).join(", ")}). Choisissez une date à laquelle ce contrat n\'a pas encore de distribution.');
+		for (subscription in absentSubscriptions)
+			SubscriptionService.createOrUpdateTotalOperation(subscription);
+
+		if (alternatingSubscriptions.length > 0) {
 			for (i in 0...alternatingSubscriptions.length) {
 				var subscription = alternatingSubscriptions[i];
 				var member = findOverpaid(sharesBefore[i], subscription.getShares());
@@ -599,9 +639,27 @@ class DistributionService
 				notifyTurns(alternatingSubscriptions, basketsBefore, oldDate, newMd.distribStartDate);
 		}
 
+		if (cancelledBaskets.length > 0)
+			notifyAbsences(cancelledBaskets, oldDate, newMd.distribStartDate);
+
 		if(dispatchEvent) App.current.event(EditDistrib(d));
 
 		return d;
+	}
+
+	static function notifyAbsences(baskets:Array<AbsenceMailService.CancelledBasket>, oldDate:Date, newDate:Date):Void {
+		var unreachable = new Array<String>();
+		for (basket in baskets) {
+			for (result in AbsenceMailService.notify(basket, oldDate, newDate)) {
+				if (!result.isSent)
+					unreachable.push(StringTools.htmlEscape(result.member.getName()));
+			}
+		}
+		var names = baskets.map(b -> StringTools.htmlEscape(b.member.getName())).join(", ");
+		var session = App.current.session;
+		session.addMessage('Paniers annulés pour absence à la nouvelle date : ${baskets.length} ($names). Pensez à prévenir le producteur.');
+		if (unreachable.length > 0)
+			session.addMessage("Ces adhérents n'ont pas d'adresse mail valide, pensez à les prévenir de l'annulation : " + unreachable.join(", ") + ".", true);
 	}
 
 
@@ -747,6 +805,20 @@ class DistributionService
 		catalog.catalogMinOrdersTotal = Formatting.roundTo(before * (distributionsNb - 1) / distributionsNb, 2);
 		catalog.update();
 		App.current.session.addMessage('${catalog.name} : le minimum de commandes sur la durée du contrat passe de ${before} € à ${catalog.catalogMinOrdersTotal} €, en proportion des distributions restantes.');
+	}
+
+	/**
+		The absences follow a distribution merged into another one
+	**/
+	static function moveAbsence(subscription:db.Subscription, fromId:Int, toId:Int):Void {
+		if (subscription.absentDistribIds == null)
+			return;
+		var ids = subscription.absentDistribIds.split(",").map(Std.parseInt);
+		if (!ids.has(fromId))
+			return;
+		subscription.lock();
+		subscription.absentDistribIds = ids.map(id -> id == fromId ? toId : id).join(",");
+		subscription.update();
 	}
 
 	static function removeAbsence(subscription:db.Subscription, distributionId:Int):Void {
