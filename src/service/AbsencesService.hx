@@ -30,9 +30,13 @@ class AbsencesService {
 	**/
 	public static function setAbsences( subscription:db.Subscription, distribIds:Array<Int>, adminMode:Bool ) {
 
-		//check there is no duplicates
-		if(tools.ArrayTool.deduplicate(distribIds).length != distribIds.length){
-			throw new Error(500,"Vous ne pouvez pas choisir deux fois la même distribution");
+		//check there is no duplicates, except the absences that were merged into the same distribution
+		var formerDistribIds = subscription.getAbsentDistribIds();
+		for(did in distribIds){
+			var nb = distribIds.filter(id -> id == did).length;
+			if(nb > 1 && nb > formerDistribIds.filter(id -> id == did).length){
+				throw new Error(500,"Vous ne pouvez pas choisir deux fois la même distribution");
+			}
 		}
 
 		//check if absence number is correct
@@ -121,13 +125,14 @@ class AbsencesService {
 			if (oldDistribution.date.getTime() < Date.now().getTime()) {
 				// Distribution passée trouvée dans la liste des anciennes absences
 				// On vérifie qu'elle n'a pas été modifiée dans la liste des nouvelles absences
-				if ( !newAbsentDistribIds.has(id) ) {
+				if ( countId(newAbsentDistribIds, id) < countId(oldAbsentDistribIds, id) ) {
 					throw new Error( 'Impossible de modifier les absences d\'une distribution passée' );
 				}
 			}
 		}
 		for ( id in newAbsentDistribIds ) {
 			var newDistribution = db.Distribution.manager.get(id);
+			if ( newDistribution == null ) throw new Error( 'Une des dates d\'absence n\'existe plus, rechargez la page' );
 			if ( newDistribution.date.getTime() < Date.now().getTime() ) {
 				// Distribution passée trouvée dans la liste des nouvelles absences
 				// On vérifie qu'elle existe dans la liste des anciennes absences
@@ -137,6 +142,18 @@ class AbsencesService {
 			}
 		}
 		
+		// baskets of the variable contracts to create again
+		var restoredBaskets = new Map<Int,Int>();
+		for ( id in tools.ArrayTool.deduplicate(oldAbsentDistribIds) ) {
+			var distribution = db.Distribution.manager.get(id);
+			var oldNb = countId(oldAbsentDistribIds, id);
+			var newNb = countId(newAbsentDistribIds, id);
+			if ( newNb >= oldNb ) continue;
+			// a basket that was shifted on this date was cancelled too
+			var isAbsent = subscription.isAbsentAt(distribution);
+			restoredBaskets.set( id, isAbsent ? distribution.quantities - newNb : oldNb - newNb );
+		}
+
 		subscription.lock();
 		setAbsences( subscription, newAbsentDistribIds, adminMode );
 		subscription.update();
@@ -144,10 +161,11 @@ class AbsencesService {
 		if ( subscription.catalog.isConstantOrdersCatalog() ) {
 			//regen recurrent orders
 			var ss = new SubscriptionService();
-			ss.createRecurrentOrders( subscription, subscription.getDefaultOrders());
+			ss.createRecurrentOrders( subscription, subscription.getDefaultOrders(), oldAbsentDistribIds );
 		} else {
 			//remove orders in new absence dates
-			var absentDistribsOrders = db.UserOrder.manager.search( $subscription == subscription && $distributionId in newAbsentDistribIds, false );
+			var addedAbsentDistribIds = newAbsentDistribIds.filter( id -> !oldAbsentDistribIds.has(id) );
+			var absentDistribsOrders = addedAbsentDistribIds.length == 0 ? new List() : db.UserOrder.manager.search( $subscription == subscription && $distributionId in addedAbsentDistribIds, false );
 			for ( order in absentDistribsOrders ) {
 				order.lock();
 				order.delete();
@@ -156,11 +174,10 @@ class AbsencesService {
 			// create the default order on the new date
 			if(subscription.catalog.hasDefaultOrdersManagement()) {
 				
-				// check the dates of previous absence that becomes presence
+				// dates of previous absence that becomes presence, once per basket
 				var newDistribPresence:Array<Int> = new Array<Int>();
-				for (i in 0...oldAbsentDistribIds.length) {
-					var distributionId = oldAbsentDistribIds[i];
-					if (!newAbsentDistribIds.has(distributionId)) {
+				for (distributionId in restoredBaskets.keys()) {
+					for (i in 0...restoredBaskets.get(distributionId)) {
 						newDistribPresence.push(distributionId);
 					}
 				}
@@ -196,5 +213,9 @@ class AbsencesService {
 			SubscriptionService.createOrUpdateTotalOperation( subscription );
 		}
 
+	}
+
+	static function countId(ids:Array<Int>, id:Int):Int {
+		return ids.filter(i -> i == id).length;
 	}
 }

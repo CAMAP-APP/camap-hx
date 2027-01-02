@@ -87,7 +87,7 @@ class Catalog extends Controller {
 			throw new Error(Forbidden, t._('no absences management in this catalog'));
 		}
 
-		var absenceDistribs = sub.getAbsentDistribs();
+		var absenceDistribs = sub.getAbsentDistribIds().map(id -> db.Distribution.manager.get(id, false));
 		var possibleAbsences = sub.getPossibleAbsentDistribs();
 		var now = Date.now().getTime();
 		possibleAbsences = possibleAbsences.filter(d -> d.orderEndDate.getTime() > now);
@@ -120,6 +120,7 @@ class Catalog extends Controller {
 			endDate: catalog.absencesEndDate,
 			absentDistribsNb: sub.getAbsencesNb(),
 			absentDistribIds: sub.getAbsentDistribIds(),
+			partlyAbsentDistribIds: sub.getPartlyAbsentDistribIds(),
 			closedDistribIds: lockedDistribs.map(d -> d.id),
 			possibleAbsentDistribs: possibleAbsences.map(d -> d.getInfos())
 		});

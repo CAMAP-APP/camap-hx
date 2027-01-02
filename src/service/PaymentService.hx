@@ -305,7 +305,7 @@ class PaymentService {
 		// the basket goes to the second member : same rule as UserOrder.getWhosTurn()
 		var isSecondMemberTurn = '(d.id IS NOT NULL AND
 			((SELECT COUNT(*) FROM Distribution d2
-				WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> ((uo.flags & 1) = 1))';
+				WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> (d.invertTurns = 1) <> ((uo.flags & 1) = 1))';
 		var amount = 'FLOOR(FLOOR(uo.quantity * uo.productPrice * 100 + 0.5) / 100 * (1 + IFNULL(uo.feesRate, 0) / 100) * 100 + 0.5) / 100';
 		var orders = cnx.request('SELECT SUM($amount) FROM UserOrder uo
 			INNER JOIN Subscription s ON s.id = uo.subscriptionId

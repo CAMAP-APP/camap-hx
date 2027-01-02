@@ -886,11 +886,60 @@ class SubscriptionService {
 	}
 
 	/**
+		When a distribution was merged into another one, its orders may have kept their own turn :
+		for each distribution and product, which baskets differ from the default order.
+	**/
+	static function getMergedOrdersTurns(subscription:db.Subscription, orders:Array<db.UserOrder>):Map<String, Array<Bool>> {
+		var turns = new Map<String, Array<Bool>>();
+		var defaultOrders = subscription.getDefaultOrders();
+		orders = orders.filter(o -> o.user2 != null && o.distribution != null && o.distribution.quantities > 1);
+		orders.sort((a, b) -> a.id - b.id);
+		for (order in orders) {
+			var defaultOrder = defaultOrders.find(o -> o.productId == order.product.id);
+			var isInvertedByDefault = defaultOrder != null && defaultOrder.invertSharedOrder == true;
+			var key = order.distribution.id + "-" + order.product.id;
+			if (!turns.exists(key))
+				turns.set(key, []);
+			// the baskets of a same member are in a single order
+			var basketsNb = defaultOrder != null && defaultOrder.quantity > 0 ? Math.round(order.quantity / defaultOrder.quantity) : 1;
+			for (i in 0...basketsNb)
+				turns.get(key).push(order.hasInvertSharedOrder() != isInvertedByDefault);
+		}
+		return turns;
+	}
+
+	/**
+		When a distribution was merged into another one, a member who was absent from one of them has fewer baskets than the others :
+		current number of baskets of this subscription, by merged distribution.
+	**/
+	static function getMergedBasketsNb(subscription:db.Subscription, orders:Array<db.UserOrder>):Map<Int, Int> {
+		var basketsNb = new Map<Int, Int>();
+		for (defaultOrder in subscription.getDefaultOrders()) {
+			if (!(defaultOrder.quantity > 0))
+				continue;
+			var quantities = new Map<Int, Float>();
+			for (order in orders) {
+				if (order.distribution == null || order.distribution.quantities < 2 || order.product.id != defaultOrder.productId || !(order.quantity > 0))
+					continue;
+				var id = order.distribution.id;
+				quantities.set(id, (quantities.exists(id) ? quantities.get(id) : 0) + order.quantity);
+			}
+			for (id in quantities.keys()) {
+				var nb = Std.int(Math.max(1, Math.round(quantities.get(id) / defaultOrder.quantity)));
+				if (!basketsNb.exists(id) || basketsNb.get(id) < nb)
+					basketsNb.set(id, nb);
+			}
+		}
+		return basketsNb;
+	}
+
+	/**
 		(re)create contract's recurrent orders.
 		If contract is CONST : recreate all orders, not possible if there is orders in the past
 		if contract is VAR : recreate all orders of future open distribs. 
+		@param formerAbsentDistribIds absences before they were changed
 	**/
-	public function createRecurrentOrders(subscription:db.Subscription, ordersData:Array<CSAOrder>):Array<db.UserOrder> {
+	public function createRecurrentOrders(subscription:db.Subscription, ordersData:Array<CSAOrder>, ?formerAbsentDistribIds:Array<Int>):Array<db.UserOrder> {
 		var catalog = subscription.catalog;
 		if (ordersData == null) {
 			ordersData = subscription.getDefaultOrders();
@@ -898,6 +947,8 @@ class SubscriptionService {
 
 		// delete existing userOrders
 		var subscriptionAllOrders = getSubscriptionAllOrders(subscription);
+		var keptTurns = getMergedOrdersTurns(subscription, subscriptionAllOrders.array());
+		var mergedBasketsNb = getMergedBasketsNb(subscription, subscriptionAllOrders.array());
 		var now = Date.now().getTime();
 		for (order in subscriptionAllOrders) {
 			if (catalog.isVariableOrdersCatalog() && order.distribution.orderEndDate.getTime() < now) {
@@ -912,11 +963,26 @@ class SubscriptionService {
 		// recreate orders
 		var t = sugoi.i18n.Locale.texts;
 		var orders:Array<db.UserOrder> = [];
-		for (distribution in getSubscriptionDistributions(subscription)) {
+		var absentDistribIds = catalog.hasAbsencesManagement() ? subscription.getAbsentDistribIds() : [];
+		if (formerAbsentDistribIds == null)
+			formerAbsentDistribIds = absentDistribIds;
+		for (distribution in getSubscriptionDistributions(subscription, "allIncludingAbsences")) {
 			if (catalog.isVariableOrdersCatalog() && distribution.orderEndDate.getTime() < now) {
 				// if catalog is variable and distrib is closed, do not recreate order
 				continue;
 			}
+
+			// distributions can have multiple quantities in case another distribution was merged into this one
+			var absencesNb = absentDistribIds.count(id -> id == distribution.id);
+			var basketsNb = distribution.quantities - absencesNb;
+			if (absencesNb > 0 && absencesNb == formerAbsentDistribIds.count(id -> id == distribution.id)) {
+				// same absences : a basket that was cancelled when it was shifted to this date does not come back
+				var currentNb = mergedBasketsNb.exists(distribution.id) ? mergedBasketsNb.get(distribution.id) : 0;
+				if (currentNb < basketsNb)
+					basketsNb = currentNb;
+			}
+			if (basketsNb <= 0)
+				continue;
 
 			for (order in ordersData) {
 				if (order.quantity > 0) {
@@ -937,9 +1003,10 @@ class SubscriptionService {
 					}
 					var newOrder = null;
 					try {
-						// distributions can have multiple quantities in case another distribution was merged into this one
-						for (i in 0...distribution.quantities) {
-							newOrder = OrderService.make(subscription.user, order.quantity, product, distribution.id, false, subscription, user2, invert);
+						for (i in 0...basketsNb) {
+							var turns = keptTurns.get(distribution.id + "-" + order.productId);
+							var invertThis = (invert == true) != (turns != null && turns[i] == true);
+							newOrder = OrderService.make(subscription.user, order.quantity, product, distribution.id, false, subscription, user2, invertThis);
 							if (newOrder != null)
 								orders.push(newOrder);
 						}

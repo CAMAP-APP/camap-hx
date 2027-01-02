@@ -62,6 +62,11 @@
     ::end::
 
     ::if ( HOST.indexOf("dev",null)!=-1 || HOST.indexOf("local",null)!=-1 )::
+    <style>
+        /* read by the camap-ts modules, to stay above this banner */
+        html { --bottom-banner-height: 40px; }
+        @media (max-width: 600px) { html { --bottom-banner-height: 64px; } }
+    </style>
     <div style="position: fixed;background: #600;padding: 8px;left:0;bottom:0;color: #FA0;width: 100%;z-index: 99;text-align: center;">
         <i class="icon icon-alert"></i>
         <b>Ce site est une instance de test.</b> Toutes les données peuvent être effacées sans préavis.

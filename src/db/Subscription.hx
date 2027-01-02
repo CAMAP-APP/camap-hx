@@ -44,12 +44,22 @@ class Subscription extends Object {
 
 	/**
 		get total cost of subscription orders
+		No optional argument here: the templates call this method, and Templo requires all the arguments.
 	**/
 	public function getTotalPrice():Float {
+		return getTotalPriceWithout(null);
+	}
+
+	/**
+		Same total, leaving out a distribution
+	**/
+	function getTotalPriceWithout(without:Null<db.Distribution>):Float {
 		if (this.id == null)
 			return 0;
 		var totalPrice:Float = 0;
 		for (order in db.UserOrder.manager.search($subscription == this, false)) {
+			if (without != null && order.distribution != null && order.distribution.id == without.id)
+				continue;
 			totalPrice += Formatting.roundTo(order.quantity * order.productPrice, 2);
 		}
 		return Formatting.roundTo(totalPrice, 2);
@@ -80,8 +90,16 @@ class Subscription extends Object {
 	/**
 		Get what each member owes and has paid, the holder first.
 		Same rules as SubscriptionSharesService.getShares() in camap-ts.
+		No optional argument here: the templates call this method, and Templo requires all the arguments.
 	**/
 	public function getShares():Array<SubscriptionShare> {
+		return getSharesWithout(null);
+	}
+
+	/**
+		Same shares, as if a distribution had been removed
+	**/
+	public function getSharesWithout(without:Null<db.Distribution>):Array<SubscriptionShare> {
 		if (this.id == null)
 			return [];
 
@@ -91,7 +109,7 @@ class Subscription extends Object {
 		var holderShare = newShare(user);
 		var shares = [holderShare];
 		if (!splitPayments) {
-			holderShare.ordersTotal = getTotalPrice();
+			holderShare.ordersTotal = getTotalPriceWithout(without);
 			holderShare.paymentsTotal = getPaymentsTotal();
 		} else {
 			var getShare = function(member:db.User):SubscriptionShare {
@@ -105,7 +123,7 @@ class Subscription extends Object {
 			if (user2 != null)
 				getShare(user2);
 
-			for (order in getOrdersByMember())
+			for (order in getOrdersByMember(without))
 				getShare(order.member).ordersTotal += order.amount;
 			for (payment in db.Operation.manager.search($subscription == this && $type == Payment, null, false))
 				getShare(payment.user).paymentsTotal += Formatting.roundTo(payment.amount, 2);
@@ -123,13 +141,16 @@ class Subscription extends Object {
 		Get the amount of each order with the member who gets the basket.
 		Same rule as UserOrder.getWhosTurn(), with a single query for all the distributions.
 	**/
-	function getOrdersByMember():Array<{member:db.User, amount:Float}> {
+	function getOrdersByMember(?without:db.Distribution):Array<{member:db.User, amount:Float}> {
 		var orders = db.UserOrder.manager.search($subscription == this, false).array();
+		if (without != null)
+			orders = orders.filter(order -> order.distribution == null || order.distribution.id != without.id);
 		var distributionDates = new Array<Float>();
 		if (orders.exists(order -> order.user2 != null)) {
 			var catalogStartDate = catalog.startDate;
 			distributionDates = db.Distribution.manager.search($catalog == this.catalog && $date >= catalogStartDate, false)
 				.array()
+				.filter(d -> without == null || d.id != without.id)
 				.map(d -> d.date.getTime());
 		}
 		return orders.map(function(order) {
@@ -137,7 +158,8 @@ class Subscription extends Object {
 			if (order.user2 != null && order.distribution != null) {
 				var distributionDate = order.distribution.date.getTime();
 				var isEven = distributionDates.count(date -> date <= distributionDate) % 2 == 0;
-				if (isEven != order.hasInvertSharedOrder())
+				var isSecondMemberTurn = isEven != order.distribution.invertTurns;
+				if (isSecondMemberTurn != order.hasInvertSharedOrder())
 					member = order.user2;
 			}
 			return {member: member, amount: Formatting.roundTo(order.quantity * order.productPrice, 2)};
@@ -230,7 +252,8 @@ class Subscription extends Object {
 	public function getAbsentDistribIds():Array<Int> {
 		if (this.absentDistribIds == null)
 			return [];
-		var distribIds:Array<Int> = this.absentDistribIds.split(',').map(Std.parseInt);
+		// a distribution may have been deleted since, when it was merged into another one
+		var distribIds:Array<Int> = this.absentDistribIds.split(',').map(Std.parseInt).filter(id -> db.Distribution.manager.get(id, false) != null);
 		if (distribIds.length > catalog.absentDistribsMaxNb) {
 			// shorten list
 			distribIds = distribIds.slice(0, catalog.absentDistribsMaxNb);
@@ -240,13 +263,43 @@ class Subscription extends Object {
 	}
 
 	/**
-		get subscription absence distribs
+		Number of absences at a distribution. When distributions are merged, the absences follow them :
+		each occurrence of the id is an absence for one of the baskets of this distribution.
+	**/
+	public function getAbsencesNbAt(distribution:db.Distribution):Int {
+		return getAbsentDistribIds().count(id -> id == distribution.id);
+	}
+
+	/**
+		Is there no basket at all at this distribution because of an absence ?
+	**/
+	public function isAbsentAt(distribution:db.Distribution):Bool {
+		var absencesNb = getAbsencesNbAt(distribution);
+		if (absencesNb == 0)
+			return false;
+		if (absencesNb >= distribution.quantities)
+			return true;
+		return !db.UserOrder.manager.search($subscription == this && $distribution == distribution, false).exists(order -> order.quantity > 0);
+	}
+
+	/**
+		get the distribs without any basket because of an absence
 	**/
 	public function getAbsentDistribs():Array<db.Distribution> {
 		var absentDistribIds = getAbsentDistribIds();
-		if (absentDistribIds == null)
+		if (absentDistribIds.length == 0)
 			return [];
-		return db.Distribution.manager.search($id in absentDistribIds, false).array();
+		return db.Distribution.manager.search($id in absentDistribIds, false).array().filter(isAbsentAt);
+	}
+
+	/**
+		get the distribs with an absence and a basket anyway, since another distribution was merged into them
+	**/
+	public function getPartlyAbsentDistribIds():Array<Int> {
+		var absentDistribIds = getAbsentDistribIds();
+		if (absentDistribIds.length == 0)
+			return [];
+		return db.Distribution.manager.search($id in absentDistribIds, false).array().filter(d -> !isAbsentAt(d)).map(d -> d.id);
 	}
 
 	/**
@@ -259,13 +312,18 @@ class Subscription extends Object {
 		// get all subscription distribs
 		// keep only the distributions with no orders shifted from other distributions ($quantities == 1).
 		// this is because the user would be absent on a distrib with multiple orders to retrieve: it would change de subscription content.
-		var subDistributions = db.Distribution.manager.search($catalog == this.catalog && $date >= this.startDate && $end <= this.endDate && $quantities == 1,
-			{orderBy: date}, false);
+		// an absence chosen before another distribution was shifted there remains valid
+		var absentDistribIds = getAbsentDistribIds();
+		var subDistributions = db.Distribution.manager.search($catalog == this.catalog && $date >= this.startDate && $end <= this.endDate,
+			{orderBy: date}, false).filter(d -> d.quantities == 1 || absentDistribIds.has(d.id));
 
 		// keep only those who are in the absence period
 		var out = [];
 		for (d in subDistributions) {
-			if (this.catalog.absencesStartDate.getTime() <= d.date.getTime()
+			if (absentDistribIds.has(d.id)) {
+				// the distribution may have been shifted out of this period
+				out.push(d);
+			} else if (this.catalog.absencesStartDate.getTime() <= d.date.getTime()
 				&& d.date.getTime() <= this.catalog.absencesEndDate.getTime()) {
 				out.push(d);
 			}

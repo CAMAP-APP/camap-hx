@@ -237,19 +237,6 @@ class Distribution extends Controller {
 	/**
 		Cancel a vendor participation to a multidistrib (delete a db.Distribution)
 	**/
-	function doDelete(d:db.Distribution) {
-		if (!app.user.isContractManager(d.catalog))
-			throw Error('/', t._("Forbidden action"));
-		var contractId = d.catalog.id;
-		try {
-			service.DistributionService.cancelParticipation(d, false);
-		} catch (e:tink.core.Error) {
-			throw Error("/contractAdmin/distributions/" + contractId, e.message);
-		}
-		throw Ok('/contractAdmin/distributions/${contractId}?_from=${app.params.get("_from")}&_to=${app.params.get("_to")}', "Ce producteur ne participe plus à la distribution");
-	}
-
-	// same as above but from distribution page
 	function doNotAttend(d:db.Distribution) {
 		if (!app.user.isContractManager(d.catalog))
 			throw Error('/distribution', t._("Forbidden action"));
@@ -341,28 +328,86 @@ class Distribution extends Controller {
 			throw Error('/', t._('Forbidden action'));
 		var contract = d.catalog;
 
-		var text = "Si la date à laquelle vous souhaitez reporter la distribution n'est pas dans la liste, créez la dans l'onglet \"Distributions\".";
+		view.title = "Reporter la distribution de " + contract.vendor.name + ", initialement prévue le " + view.dDate(d.date);
+
+		// only the dates of the contract (https://mantisbt.amap44.org/view.php?id=373)
+		var now = Date.now();
+		var from = contract.startDate.getTime() > now.getTime() ? contract.startDate : now;
+		var mds = db.MultiDistrib.getFromTimeRange(contract.group, from, contract.endDate).filter(md -> return md.id != d.multiDistrib.id);
+
+		var text = "Seules les distributions à venir comprises entre le début et la fin du contrat (du " + view.dDate(contract.startDate) + " au " + view.dDate(contract.endDate) + ") sont proposées.<br/>";
+		text += "Pour reporter plus tard, modifiez d'abord la <a href='/contractAdmin/edit/" + contract.id + "'>date de fin du contrat</a>. Si la date souhaitée est dans cette période sans être dans la liste, créez-la dans l'onglet « Distributions ».";
+		if (mds.length == 0) {
+			view.text = text + "<div class='alert alert-warning'><i class='icon icon-info'></i> Aucune autre distribution n'est disponible dans cette période.</div>";
+			view.form = "";
+			return;
+		}
 		text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Attention, reporter une distribution peut... :<ul>";
 		text += "<li>Provoquer une renumérotation des paniers de la distribution cible.</li>";
-		text += "<li>Provoquer la modification de la date de fin du catalogue/contrat pour prendre en compte la nouvelle date.</li>";
 		if (d.catalog.isConstantOrdersCatalog()) {
 			text += "<li>Provoquer l'extension des souscriptions pour prendre en compte la nouvelle date tout en préservant le même nombre de distributions. Pensez à vérifier les souscriptions après avec effectué cette action.</li>";
 		}
-		text += "<li>Si le catalogue participe déjà à la distribution ciblée, <u>provoquer la combinaison des commandes des 2 distributions</u> et perturber les alternances d'utilisateurs partageant une souscription. <b>La combinaison des commandes sera <u>irréversible</u></b></li>";
+		text += "<li>Si le catalogue participe déjà à la distribution ciblée, <u>provoquer la combinaison des commandes des 2 distributions</u>. <b>La combinaison des commandes sera <u>irréversible</u></b></li>";
+		if (contract.hasAbsencesManagement())
+			text += "<li>Annuler le panier reporté des adhérents absents à la nouvelle date. Le report est refusé si l'un d'eux se retrouve à avoir payé plus que ses commandes.</li>";
 		text += "</ul></div>";
+		// names of the members who are absent, by date
+		var orders = d.getOrders().array();
+		var absentNames = new haxe.DynamicAccess<String>();
+		for (md in mds) {
+			var target = md.getDistributionForContract(contract);
+			var subscriptions = target == null ? [] : DistributionService.getAbsentSubscriptions(orders, target);
+			if (subscriptions.length > 0)
+				absentNames.set(Std.string(md.id), subscriptions.map(s -> s.user.getName() + (s.user2 == null ? "" : " / " + s.user2.getName())).join(", "));
+		}
+		var alternatingNb = service.TurnService.getAlternatingSubscriptions(d.catalog).length;
+		if (alternatingNb > 0) {
+			text += "<div class='alert alert-warning'><i class='icon icon-info'></i> Des souscriptions de ce contrat sont alternées entre deux adhérents (" + alternatingNb + "). Si la nouvelle date dépasse une autre distribution du contrat, ou la rejoint, les paniers ne se suivent plus dans le même ordre : choisissez ci-dessous ce que deviennent leurs tours.<br/>Si vous choisissez « Alterner », <b>un mail est envoyé automatiquement aux adhérents dont les tours changent</b>, avec leurs nouvelles dates. Sinon, pensez à prévenir ceux dont le panier est reporté.</div>";
+		}
+		text += "<script>(function () {
+			var absentNames = " + StringTools.replace(haxe.Json.stringify(absentNames), "<", "\\u003c") + ";
+			var getAbsentText = function () {
+				var select = document.querySelector('select[name=distribShifting_md]');
+				var names = select && absentNames[select.value];
+				return names ? 'Des adhérents sont absents à cette date : ' + names + '. Leur panier reporté sera annulé, et un mail leur sera envoyé automatiquement.' : '';
+			};
+			document.addEventListener('DOMContentLoaded', function () {
+				var select = document.querySelector('select[name=distribShifting_md]');
+				var warning = document.createElement('div');
+				warning.id = 'absentMembers';
+				warning.className = 'alert alert-warning';
+				warning.style.marginTop = '8px';
+				var update = function () {
+					warning.textContent = getAbsentText();
+					warning.style.display = warning.textContent ? '' : 'none';
+				};
+				select.parentNode.appendChild(warning);
+				select.addEventListener('change', update);
+				update();
+			});
+			document.addEventListener('submit', function (e) {
+				if (e.target.id !== 'distribShifting') return;
+				var turns = document.querySelector('input[name=distribShifting_turns]:checked');
+				var messages = [getAbsentText()];
+				if (turns && turns.value === 'alternate') messages.push('Les tours des souscriptions alternées peuvent changer. Un mail sera envoyé automatiquement aux adhérents concernés, avec leurs nouvelles dates.');
+				messages = messages.filter(Boolean);
+				if (messages.length && !confirm(messages.join('\\n\\n') + '\\n\\nReporter la distribution ?')) e.preventDefault();
+			});
+		})();</script>";
 		view.text = text;
 
 		var form = new sugoi.form.Form("distribShifting");
 
 		// date
-		var from = Date.now();
-		var to = DateTools.delta(d.catalog.endDate, 1000.0 * 60 * 60 * 24 * 30.5 * 6); // $to is 6 month after the end of catalog
-		var mds = db.MultiDistrib.getFromTimeRange(d.catalog.group, from, to);
-		// remove the current one
-		mds = mds.filter(md -> return md.id != d.multiDistrib.id);
-		var mds = mds.map(md -> return {label: view.hDate(md.getDate()) + (md.getDistributionForContract(d.catalog) == null ? "" : " (Combiner les commandes)"), value: md.id});
-		var e = new sugoi.form.elements.IntSelect("md", "Reporter la distribution au ", mds, d.multiDistrib.id);
+		var options = mds.map(md -> return {label: view.hDate(md.getDate()) + (md.getDistributionForContract(d.catalog) == null ? "" : " (Combiner les commandes)"), value: md.id});
+		var e = new sugoi.form.elements.IntSelect("md", "Reporter la distribution au ", options, d.multiDistrib.id);
 		form.addElement(e, 1);
+		if (alternatingNb > 0) {
+			form.addElement(new sugoi.form.elements.RadioGroup("turns", "Souscriptions alternées", [
+				{value: "keep", label: "Chaque adhérent garde ses paniers : seul le panier reporté change de date"},
+				{value: "alternate", label: "Alterner dans le nouvel ordre des dates : les tours et les montants dus peuvent changer"}
+			], "keep"), 2);
+		}
 
 		if (form.isValid()) {
 			var md:db.MultiDistrib = null;
@@ -379,7 +424,7 @@ class Distribution extends Controller {
 				md = db.MultiDistrib.manager.get(mdid);
 
 				// do not launch event, avoid notifs for now
-				d = DistributionService.shiftDistribution(d, md, false);
+				d = DistributionService.shiftDistribution(d, md, false, alternatingNb == 0 || form.getValueOf("turns") != "alternate");
 				
 			} catch (e:tink.core.Error) {
 				throw Error(sugoi.Web.getURI(), e.message);
@@ -395,7 +440,6 @@ class Distribution extends Controller {
 		}
 
 		view.form = form;
-		view.title = "Reporter la distribution de " + d.catalog.vendor.name + ", initialement prévue le " + view.dDate(d.date);
 	}
 
 	@tpl('form.mtt')

@@ -66,7 +66,7 @@ class UserOrder extends Object
 		
 		//compter le nbre de distrib pour ce contrat
 		var c = Distribution.manager.count( $catalog == product.catalog && $date >= product.catalog.startDate && $date <= distrib.date);		
-		var r = c % 2 == 0;
+		var r = (c % 2 == 0) != distrib.invertTurns;
 		if (flags.has(InvertSharedOrder)){
 			return !r;
 		}else{

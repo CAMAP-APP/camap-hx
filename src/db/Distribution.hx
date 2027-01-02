@@ -28,6 +28,9 @@ class Distribution extends Object
 	// Allows a distrib to be merged to another distrib while keeping the orders count
 	@hideInForms public var quantities : Int = 1;
 	
+	// Alternating subscriptions : the turn is the opposite of the one given by the rank of the date (see TurnService)
+	@hideInForms public var invertTurns : SBool = false;
+	
 	public static var DISTRIBUTION_VALIDATION_LIMIT = 10;
 	
 	public function new() 

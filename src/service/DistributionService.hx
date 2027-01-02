@@ -6,6 +6,7 @@ import db.VolunteerRole;
 import service.PaymentService.PaymentContext;
 import tink.core.Error;
 
+using Lambda;
 using tools.DateTool;
 
 /**
@@ -215,6 +216,11 @@ class DistributionService
 
 		checkMultiDistrib(md);
 
+		// alternating subscriptions : a date that moves after another one does not change the turns
+		var turnsByCatalog = [for (d in md.getDistributions())
+			if (TurnService.getAlternatingSubscriptions(d.catalog).length > 0) {catalog: d.catalog, turns: TurnService.getTurns(d.catalog)}
+		];
+
 		//update related distributions
 		for( d in md.getDistributions()){
 			d.lock();
@@ -244,6 +250,9 @@ class DistributionService
 			d.update();
 		}
 
+		for (former in turnsByCatalog)
+			TurnService.keepTurns(former.catalog, former.turns);
+
 		return md;
 	}
 
@@ -253,6 +262,14 @@ class DistributionService
 	public static function deleteMd(md:db.MultiDistrib){
 		var t = sugoi.i18n.Locale.texts;
 		md.lock();
+
+		if (md.distribStartDate.getTime() < Date.now().getTime()) {
+			throw new Error("Vous ne pouvez pas supprimer une distribution passée.");
+		}
+		//all the checks first : nothing is deleted if one of them fails
+		for(d in md.getDistributions()){
+			checkCancelParticipation(d);
+		}
 
 		App.current.event(PreDeleteMultiDistrib(md));
 
@@ -285,13 +302,11 @@ class DistributionService
 			}
 		}
 
-		if(db.Subscription.manager.count( $catalogId == catalog.id ) > 0){
-			if( catalog.isConstantOrdersCatalog() ) {
-				throw new Error("Vous ne pouvez pas participer à cette distribution car il y a déjà des souscriptions. Vous devez maintenir le même nombre de distributions dans les souscriptions des adhérents.");
-			} else {
-				App.current.session.addMessage( "Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous créez des distributions supplémentaires, le montant à payer va varier." , true);
-			}
-		}			
+		// each date costs something to the members. A minimum over the duration of the contract does not change with a new date
+		if ((catalog.isConstantOrdersCatalog() || catalog.distribMinOrdersTotal > 0)
+			&& db.Subscription.manager.count($catalogId == catalog.id) > 0) {
+			throw new Error("Vous ne pouvez pas participer à cette distribution car il y a déjà des souscriptions : cela augmenterait l'engagement des adhérents sans leur accord.");
+		}
 
 		md.deleteProductsExcerpt();
 
@@ -404,9 +419,27 @@ class DistributionService
 	}
 
 	/**
-		shift a distribution 
+		Subscriptions with a basket in a distribution, whose members are absent on the date it would be shifted to
+		@param orders orders of the distribution
 	**/
-	public static function shiftDistribution(d:db.Distribution,newMd:db.MultiDistrib,dispatchEvent:Bool){
+	public static function getAbsentSubscriptions(orders:Array<db.UserOrder>, target:db.Distribution):Array<db.Subscription> {
+		var subscriptions = new Array<db.Subscription>();
+		for (order in orders) {
+			var subscription = order.subscription;
+			if (subscription == null || !(order.quantity > 0) || subscriptions.exists(s -> s.id == subscription.id))
+				continue;
+			if (subscription.isAbsentAt(target))
+				subscriptions.push(subscription);
+		}
+		return subscriptions;
+	}
+
+	/**
+		shift a distribution 
+		@param keepTurns if false, the alternating subscriptions take turns again in the new order of the dates,
+		and the members whose turns have changed receive a mail
+	**/
+	public static function shiftDistribution(d:db.Distribution,newMd:db.MultiDistrib,dispatchEvent:Bool,?keepTurns=true){
 
 		//We prevent others from modifying it
 		var t = sugoi.i18n.Locale.texts;
@@ -418,7 +451,8 @@ class DistributionService
 
 		//Chek that the new date is between catalog.startDate and catalog.endDate
 		// https://mantisbt.amap44.org/view.php?id=217
-		if (newMd.distribStartDate.getTime() < d.catalog.startDate.getTime() || newMd.distribEndDate.getTime() > d.catalog.endDate.getTime()) {
+		if (newMd.distribStartDate.getTime() < DateTool.setHourMinute(d.catalog.startDate, 0, 0).getTime()
+			|| newMd.distribStartDate.getTime() > DateTool.setHourMinute(d.catalog.endDate, 23, 59).getTime()) {
 			throw new Error(t._("The new distribution date is not between the catalog start and end date."));
 		}
 
@@ -426,30 +460,57 @@ class DistributionService
 
 		//check that the vendor does not already participate
 		var existingDistribution = newMd.getDistributionForContract(d.catalog);
-		var orders = d.getOrders();
+		var orders = d.getOrders().array();
+
+		// the postponed baskets of the absent members are cancelled : https://mantisbt.amap44.org/view.php?id=247
+		var absentSubscriptions = existingDistribution == null ? [] : getAbsentSubscriptions(orders, existingDistribution);
+		var isCancelled = function(order:db.UserOrder):Bool {
+			return order.subscription != null && absentSubscriptions.exists(s -> s.id == order.subscription.id);
+		}
+		var absentSharesBefore = absentSubscriptions.map(s -> s.getShares());
+		var cancelledBaskets = absentSubscriptions.map(function(s) {
+			var order = orders.find(o -> o.quantity > 0 && o.subscription != null && o.subscription.id == s.id);
+			return {subscription: s, member: order.user2 != null && order.getWhosTurn(d) ? order.user2 : order.user};
+		});
+
+		var catalog = d.catalog;
+		var alternatingSubscriptions = TurnService.getAlternatingSubscriptions(catalog);
+		var sharesBefore = alternatingSubscriptions.map(s -> s.getShares());
+		var turns = TurnService.getTurns(catalog);
+		var movedTurn = turns.get(d.id);
+		var basketsBefore = keepTurns ? [] : alternatingSubscriptions.map(s -> TurnMailService.getBaskets(s, turns));
+		var oldDate = d.date;
+		var firstDate = d.date.getTime() < newMd.distribStartDate.getTime() ? d.date : newMd.distribStartDate;
 
 		if (existingDistribution != null){
 			// already participate: merge orders
+			for (order in orders.filter(isCancelled)) {
+				order.lock();
+				order.delete();
+			}
+			orders = orders.filter(order -> !isCancelled(order));
 			for (order in orders) {
 				order.lock();
-				var absentDistribIds = order.subscription.getAbsentDistribIds();
-				if (absentDistribIds.has(existingDistribution.id) && !absentDistribIds.has(d.id)) {
-					// user subscribed to source distribution but is not available at relocation time => stop the operation.
-					throw new Error(t._("Une souscription de cette distribution est absent à la date de cette nouvelle distribution. Impossible de réaliser l'opération car cela modifierait l'engagement."));
-				}
 				order.distribution = existingDistribution;
 				order.update();
 			}
+			var quantities = d.quantities;
+			var distributionId = d.id;
 			d.lock();
 			d.delete();
+			for (subscription in db.Subscription.manager.search($catalog == catalog))
+				moveAbsence(subscription, distributionId, existingDistribution.id);
 			d = existingDistribution;
-			d.quantities ++;
+			d.lock();
+			d.quantities += quantities;
+			d.update();
 		} else {
 			// no existing distribution, move the current one to the new multidistrib
 			d.lock();
 
-			//set new multidistrib, and new dates
+			//set new multidistrib, its place and its dates
 			d.multiDistrib = newMd;
+			d.place = newMd.place;
 			d.date = newMd.distribStartDate;
 			d.end = newMd.distribEndDate;
 			d.orderStartDate = newMd.orderStartDate;
@@ -517,14 +578,6 @@ class DistributionService
 			b.renumber();
 		}
 
-		//extends contract if needed
-		if( newMd.distribStartDate.getTime() > d.catalog.endDate.getTime() ){
-			var catalog = d.catalog;
-			catalog.lock();
-			catalog.endDate = newMd.distribStartDate;
-			catalog.update();
-		}
-
 		//extends subscriptions
 		var ss = new SubscriptionService();
 		ss.adminMode = true;
@@ -546,53 +599,152 @@ class DistributionService
 
 		checkDistrib(d);
 
+		if (alternatingSubscriptions.length > 0) {
+			if (keepTurns) {
+				TurnService.keepTurns(catalog, turns);
+				// orders merged into a distribution with another turn
+				if (movedTurn != turns.get(d.id)) {
+					for (order in orders) {
+						if (order.user2 == null)
+							continue;
+						order.lock();
+						if (order.hasInvertSharedOrder())
+							order.flags.unset(InvertSharedOrder);
+						else
+							order.flags.set(InvertSharedOrder);
+						order.update();
+					}
+				}
+			} else {
+				TurnService.alternateFrom(catalog, turns, firstDate);
+			}
+		}
+
+		// once the turns are up to date
+		var overpaidMembers = [for (i in 0...absentSubscriptions.length) findOverpaid(absentSharesBefore[i], absentSubscriptions[i].getShares())].filter(m -> m != null);
+		if (overpaidMembers.length > 0)
+			throw new Error('Report impossible à cette date : des adhérents y sont absents, et une fois leur panier du ${Formatting.dDate(oldDate)} annulé, ils auraient payé plus que le montant de leurs commandes (${overpaidMembers.map(m -> m.getName()).join(", ")}). Choisissez une date à laquelle ce contrat n\'a pas encore de distribution.');
+		for (subscription in absentSubscriptions)
+			SubscriptionService.createOrUpdateTotalOperation(subscription);
+
+		if (alternatingSubscriptions.length > 0) {
+			for (i in 0...alternatingSubscriptions.length) {
+				var subscription = alternatingSubscriptions[i];
+				var member = findOverpaid(sharesBefore[i], subscription.getShares());
+				if (member != null)
+					throw new Error('Vous ne pouvez pas reprendre l\'alternance dans le nouvel ordre des dates : ${member.getName()} aurait payé plus que le montant de sa part. Choisissez plutôt que chaque adhérent garde ses paniers.');
+				SubscriptionService.createOrUpdateTotalOperation(subscription);
+			}
+
+			if (!keepTurns)
+				notifyTurns(alternatingSubscriptions, basketsBefore, oldDate, newMd.distribStartDate);
+		}
+
+		if (cancelledBaskets.length > 0)
+			notifyAbsences(cancelledBaskets, oldDate, newMd.distribStartDate);
+
 		if(dispatchEvent) App.current.event(EditDistrib(d));
 
 		return d;
 	}
 
-
-	/**
-	 *  Checks whether there are orders with non zero quantity for non amap contract
-	 *  @param d - 
-	 *  @return Bool
-	 */
-	public static function canDelete(d:db.Distribution):Bool{
-
-		if (d.catalog.type == db.Catalog.TYPE_CONSTORDERS) {
-			return db.Distribution.manager.count( $catalog == d.catalog && $date < Date.now() ) == 0;
+	static function notifyAbsences(baskets:Array<AbsenceMailService.CancelledBasket>, oldDate:Date, newDate:Date):Void {
+		var unreachable = new Array<String>();
+		for (basket in baskets) {
+			for (result in AbsenceMailService.notify(basket, oldDate, newDate)) {
+				if (!result.isSent)
+					unreachable.push(StringTools.htmlEscape(result.member.getName()));
+			}
 		}
-		
-		var quantity = 0.0;
-		for ( order in d.getOrders() ){
-			quantity += order.quantity;
-		}
-		return quantity == 0.0;
-		
+		var names = baskets.map(b -> StringTools.htmlEscape(b.member.getName())).join(", ");
+		var session = App.current.session;
+		session.addMessage('Paniers annulés pour absence à la nouvelle date : ${baskets.length} ($names). Pensez à prévenir le producteur.');
+		if (unreachable.length > 0)
+			session.addMessage("Ces adhérents n'ont pas d'adresse mail valide, pensez à les prévenir de l'annulation : " + unreachable.join(", ") + ".", true);
 	}
 
+
+	/**
+		Nobody may have paid more than their orders once this distribution is removed.
+	**/
+	static function checkNoRefund(d:db.Distribution, subscriptions:Array<db.Subscription>):Void {
+		for (subscription in subscriptions) {
+			var before = subscription.getShares();
+			var member = findOverpaid(before, subscription.getSharesWithout(d));
+			if (member != null)
+				throw new Error('Vous ne pouvez pas annuler cette distribution : ${member.getName()} aurait payé plus que le montant de sa souscription. Vous pouvez cependant la reporter, avec le bouton "Dates".');
+		}
+	}
+
+	static function notifyTurns(subscriptions:Array<db.Subscription>, basketsBefore:Array<Array<TurnMailService.Basket>>, oldDate:Date, newDate:Date):Void {
+		var turns = TurnService.getTurns(subscriptions[0].catalog);
+		var results = [];
+		for (i in 0...subscriptions.length) {
+			var baskets = TurnMailService.getBaskets(subscriptions[i], turns);
+			results = results.concat(TurnMailService.notify(subscriptions[i], basketsBefore[i], baskets, oldDate, newDate));
+		}
+		var getNames = function(isSent:Bool):String {
+			return results.filter(r -> r.isSent == isSent).map(r -> StringTools.htmlEscape(r.member.getName())).join(", ");
+		}
+		var session = App.current.session;
+		if (results.length == 0)
+			session.addMessage("Aucun tour n'a changé pour les souscriptions alternées : aucun mail n'a été envoyé.");
+		if (getNames(true) != "")
+			session.addMessage("Les tours ont changé, un mail a été envoyé à : " + getNames(true) + ".");
+		if (getNames(false) != "")
+			session.addMessage("Les tours ont changé, mais ces adhérents n'ont pas d'adresse mail valide, pensez à les prévenir : " + getNames(false) + ".", true);
+	}
+
+	/**
+		First member who has now paid more than their orders
+	**/
+	static function findOverpaid(before:Array<SubscriptionShare>, after:Array<SubscriptionShare>):Null<db.User> {
+		for (share in after) {
+			var previous = before.find(s -> s.user.id == share.user.id);
+			if (share.balance > 0 && (previous == null || share.balance > previous.balance))
+				return share.user;
+		}
+		return null;
+	}
+
+	/**
+		The turns of alternating subscriptions depend on the number of previous distributions : only the last ones can be removed
+	**/
+	static function checkTurns(d:db.Distribution):Void {
+		var catalog = d.catalog;
+		var date = d.date;
+		var id = d.id;
+		if (TurnService.getAlternatingSubscriptions(catalog).length == 0
+			|| db.Distribution.manager.count($catalog == catalog && $date >= date && $id != id) == 0)
+			return;
+		throw new Error('Vous ne pouvez pas annuler cette distribution : ${catalog.name} a des souscriptions alternées entre deux adhérents, dont les tours seraient inversés pour les distributions suivantes. Vous pouvez cependant la reporter, avec le bouton "Dates".');
+	}
+
+	/**
+		Checks that the participation of a farmer can be cancelled.
+		Same rules in camap-ts : CatalogDistributionsService
+	**/
+	static function checkCancelParticipation(d:db.Distribution):Void {
+		if (d.multiDistrib.distribStartDate.getTime() < Date.now().getTime()) {
+			throw new Error("Vous ne pouvez pas annuler une distribution passée.");
+		}
+
+		checkTurns(d);
+		checkNoRefund(d, db.Subscription.manager.search($catalog == d.catalog).array());
+	}
 
 	/**
 	 *  Cancel participation of a farmer to a multidistrib
 	 */
 	public static function cancelParticipation(d:db.Distribution,?dispatchEvent=true) {
-		var t = sugoi.i18n.Locale.texts;
-		
-		if( d.catalog.type==db.Catalog.TYPE_CONSTORDERS || d.catalog.distribMinOrdersTotal>0 ) {
-			//if there is at least one validated subscription, cancelation is not possible
-			var subscriptions = db.Subscription.manager.search( $catalog == d.catalog );
-			if( subscriptions.count( s -> s.paid() ) > 0) {
-				throw new Error("Vous ne pouvez pas annuler cette distribution car il y a déjà des souscriptions payées. Vous pouvez cependant décaler cette distribution en fin de contrat afin de maintenir le même nombre dans les souscriptions des adhérents. Pour décaler une distribution, cliquez sur le bouton \"Dates\".");
-			} else if( subscriptions.length > 0 ) {
-				App.current.session.addMessage( "Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous supprimez des distributions, le montant à payer va varier." , true);
-			}
-		}
+		checkCancelParticipation(d);
 
-		if ( !canDelete(d) ) {
-			if (d.catalog.type == db.Catalog.TYPE_CONSTORDERS) {
-				throw new Error("Vous ne pouvez pas supprimer cette participation car au moins une distribution de ce contrat a déjà eu lieu.");
-			}
-			throw new Error(t._("Deletion not possible: orders are recorded for ::vendorName:: on ::date::.",{vendorName:d.catalog.vendor.name,date:Formatting.hDate(d.date)}));
+		var subscriptions = db.Subscription.manager.search($catalog == d.catalog).array();
+		// the turns of the members who share the payments may change even without any order
+		var changedSubscriptions = subscriptions.filter(s -> s.splitPayments
+			|| db.UserOrder.manager.count($subscription == s && $distribution == d) > 0);
+		if (subscriptions.length > 0) {
+			App.current.session.addMessage("Attention, vous avez déjà des souscriptions enregistrées pour ce contrat. Si vous supprimez des distributions, le montant à payer va varier.", true);
 		}
 
 		var contract = d.catalog;
@@ -626,7 +778,60 @@ class DistributionService
 
 		d.multiDistrib.deleteProductsExcerpt();
 
+		if (subscriptions.length > 0) {
+			reduceMinimum(contract);
+		}
+		var distributionId = d.id;
 		d.delete();
+
+		for (subscription in subscriptions) {
+			removeAbsence(subscription, distributionId);
+		}
+		for (subscription in changedSubscriptions) {
+			SubscriptionService.createOrUpdateTotalOperation(subscription);
+		}
+	}
+
+	/**
+		The minimum over the duration of the contract follows the number of distributions, one of which is about to be deleted
+	**/
+	static function reduceMinimum(catalog:db.Catalog):Void {
+		if (!catalog.isVariableOrdersCatalog() || !(catalog.catalogMinOrdersTotal > 0))
+			return;
+		catalog.lock();
+		var distributionsNb = db.Distribution.manager.count($catalog == catalog);
+		if (distributionsNb < 2)
+			return;
+		var before = catalog.catalogMinOrdersTotal;
+		catalog.catalogMinOrdersTotal = Formatting.roundTo(before * (distributionsNb - 1) / distributionsNb, 2);
+		catalog.update();
+		App.current.session.addMessage('${catalog.name} : le minimum de commandes sur la durée du contrat passe de ${before} € à ${catalog.catalogMinOrdersTotal} €, en proportion des distributions restantes.');
+	}
+
+	/**
+		The absences follow a distribution merged into another one
+	**/
+	static function moveAbsence(subscription:db.Subscription, fromId:Int, toId:Int):Void {
+		if (subscription.absentDistribIds == null)
+			return;
+		var ids = subscription.absentDistribIds.split(",").map(Std.parseInt);
+		if (!ids.has(fromId))
+			return;
+		subscription.lock();
+		subscription.absentDistribIds = ids.map(id -> id == fromId ? toId : id).join(",");
+		subscription.update();
+	}
+
+	static function removeAbsence(subscription:db.Subscription, distributionId:Int):Void {
+		if (subscription.absentDistribIds == null)
+			return;
+		var ids = subscription.absentDistribIds.split(",");
+		var keptIds = ids.filter(id -> Std.parseInt(id) != distributionId);
+		if (keptIds.length == ids.length)
+			return;
+		subscription.lock();
+		subscription.absentDistribIds = keptIds.length == 0 ? null : keptIds.join(",");
+		subscription.update();
 	}
 
 	/**
