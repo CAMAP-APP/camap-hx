@@ -972,57 +972,15 @@ class ContractAdmin extends Controller {
 	}
 
 	@tpl("contractadmin/stats.mtt")
-	function doStats(contract:db.Catalog, ?args:{stat:Int}) {
-		sendNav(contract);
-		if (!app.user.canManageContract(contract))
+	function doStats(catalog:db.Catalog) {
+		view.nav.push("stats");
+		sendNav(catalog);
+
+		if (!app.user.canManageContract(catalog))
 			throw Error("/", t._("You do not have the authorization to manage this contract"));
-		view.c = contract;
 
-		if (args == null)
-			args = {stat: 0};
-		view.stat = args.stat;
-		var pids = contract.getProducts().map(function(x) return x.id);
-		switch (args.stat) {
-			case 0:
-				// ancienneté des amapiens
-
-				if (pids.length == 0) {
-					view.anciennete = new List();
-				} else {
-					view.anciennete = sys.db.Manager.cnx.request("select YEAR(u.cdate) as uyear ,count(DISTINCT u.id) as cnt from User u, UserOrder up where up.userId=u.id and up.productId IN ("
-						+ pids.join(",")
-						+ ") group by uyear;")
-						.results();
-				}
-
-			case 1:
-				// repartition des commandes
-				var repartition = new List();
-				var total = 0;
-				var totalPrice = 0;
-				if (pids.length != 0) {
-					var repartition = sys.db.Manager.cnx.request("select sum(quantity) as quantity,productId,p.name,p.price from UserOrder up, Product p where up.productId IN ("
-						+ contract.getProducts().map(function(x) return x.id).join(",")
-						+ ") and up.productId=p.id group by productId")
-						.results();
-					for (r in repartition) {
-						total += r.quantity;
-						totalPrice += r.price * r.quantity;
-					}
-					for (r in repartition) {
-						Reflect.setField(r, "percent", Math.round((r.quantity / total) * 100));
-					}
-
-					if (app.params.exists("csv")) {
-						sugoi.tools.Csv.printCsvDataFromObjects(Lambda.array(repartition), ["quantity", "productId", "name", "price", "percent"],
-							"stats-" + contract.name + ".csv");
-					}
-				}
-
-				view.repartition = repartition;
-				view.totalQuantity = total;
-				view.totalPrice = totalPrice;
-		}
+		view.c = catalog;
+		view.args = {catalogId: catalog.id};
 	}
 
 	@tpl("contractadmin/selectDistrib.mtt")
